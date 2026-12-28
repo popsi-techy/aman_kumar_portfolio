@@ -1,0 +1,12 @@
+.word { white-space: nowrap; }
+/*
+ * Josefin Sans puts the baseline .75em down a 1em line and its capitals are
+ * .72em tall, so a letter turned about .39em lands back on the baseline.
+ */
+.turned { position: relative; -webkit-text-fill-color: transparent; }
+.turned::before {
+  content: 'V'; content: 'V' / ''; position: absolute; top: 0; left: calc((100% - var(--track, 0em)) / 2);
+  line-height: 1; letter-spacing: 0; -webkit-text-fill-color: currentColor;
+  transform: translateX(-50%) rotate(180deg); transform-origin: 50% .39em;
+}
+@media (forced-colors: active) { .turned { -webkit-text-fill-color: currentColor; } .turned::before { content: none; } }

@@ -1,0 +1,29 @@
+<!doctype html><meta charset="utf-8"><title>IGA mockup</title><link rel="stylesheet" href="./base.css">
+<style>
+body { display: grid; grid-template-columns: 190px 1fr 330px; height: 800px; width: 1280px; }
+nav { background: #f3f6f9; padding: 26px 14px; border-right: 1px solid #e3e9ef; }
+nav p { padding: 10px 12px; border-radius: 7px; font-weight: 600; color: #44566c; } nav .on { background: #dbe7f3; color: #123a66; font-weight: 700; }
+main { padding: 26px 28px; } .top { display: flex; justify-content: space-between; align-items: end; }
+.bar { height: 8px; border-radius: 4px; background: #e3e9ef; margin: 18px 0 14px; } .bar i { display: block; height: 100%; width: 59%; border-radius: 4px; background: #1d4f86; }
+.row { grid-template-columns: 1.1fr 1.15fr .8fr 142px; gap: 14px; height: 69px; } .head { height: 36px; }
+.sel { background: #edf4fb; margin: 0 -14px; padding: 0 14px; border-radius: 8px; border-color: transparent; }
+aside { border-left: 1px solid #e3e9ef; padding: 26px 24px; background: #fbfcfd; }
+.path { list-style: none; padding: 0; margin: 20px 0 22px; } .path li { position: relative; padding: 0 0 20px 26px; }
+.path li::before { content: ''; position: absolute; left: 2px; top: 5px; width: 10px; height: 10px; border-radius: 50%; border: 2px solid #1d4f86; background: #fff; }
+.path li:not(:last-child)::after { content: ''; position: absolute; left: 8px; top: 19px; bottom: -3px; width: 2px; background: #b9cbdd; }
+.path li:last-child { padding-bottom: 0; } .path li:last-child::before { background: #1d4f86; }
+.alert { background: #fff3e2; border-radius: 8px; padding: 14px; margin-bottom: 12px; } .acts { display: flex; gap: 10px; margin-top: 22px; }
+.row span { white-space: nowrap; }
+</style>
+<nav><p>Overview<p class="on">Access reviews<p>Requests<p>Identities<p>Roles<p>Policies</nav>
+<main><div class="top"><div><h1>Finance access review</h1><small>38 of 64 decided, due 14 March</small></div><span class="btn">Keep all suggested</span></div>
+<div class="bar"><i></i></div><div id="t"></div></main>
+<aside><h2>Why does Priya have this?</h2><small>Release payments in Ledger</small>
+<ul class="path"><li><b>Joined Accounts Payable</b><small>June 2023</small><li><b>Given the AP Analyst role</b><small>Automatic, by department</small><li><b>Added to Payment Releasers</b><small>Requested for quarter end</small><li><b>Can release payments</b><small>No end date was set</small></ul>
+<div class="alert"><b class="warn">Conflicts with another permission</b><small>Priya can also create payments, so one person could do both steps.</small></div>
+<div class="alert"><b class="warn">Not used for 142 days</b><small>Most people in this role use it weekly.</small></div>
+<div class="acts"><span class="btn go">Revoke access</span><span class="btn">Keep</span></div></aside>
+<script>
+const r=[['Priya N.','Accounts Payable','Release payments','Ledger','142 days ago','warn','sel'],['Tomas L.','Treasury','Approve transfers','Bank portal','Today',''],['Mei C.','Payroll','Edit salaries','Payroll','3 days ago',''],['Daniel O.','Left in January','Read reports','Ledger','61 days ago','bad'],['Sara K.','Audit','Read all entries','Ledger','Yesterday',''],['Jonas W.','Procurement','Create suppliers','Purchasing','8 days ago',''],['Amina R.','Accounts Payable','Create payments','Ledger','Today',''],['Leo M.','Contractor','Export records','Ledger','97 days ago','warn'],['Hana S.','Treasury','View balances','Bank portal','2 days ago','']];
+t.innerHTML='<div class="row head"><span>Person</span><span>Access</span><span>Last used</span><span>Decision</span></div>'+r.map(x=>`<div class="row ${x[6]||''}"><span><b>${x[0]}</b><small>${x[1]}</small></span><span><b>${x[2]}</b><small>${x[3]}</small></span><span class="${x[5]}">${x[4]}</span><span><span class="btn">Revoke</span> <span class="btn">Keep</span></span></div>`).join('');
+</script>

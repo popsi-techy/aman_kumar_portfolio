@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><title>Trading mockup</title><link rel="stylesheet" href="./base.css">
+<style>
+body { width: 960px; height: 600px; background: #0f1a29; color: #e8eef5; display: grid; grid-template-columns: 1fr 262px; font-size: 15px; } small { color: #9fb0c4; font-size: 14px; }
+main { padding: 24px 0 0 26px; } .top { display: flex; align-items: end; gap: 22px; } .price { font-size: 38px; font-weight: 700; letter-spacing: -.03em; line-height: 1; } .up { color: #5fd0a5; font-weight: 700; } .down { color: #ff9a8b; font-weight: 700; }
+.spans { margin-left: auto; display: flex; gap: 4px; } .spans span { padding: 6px 11px; border-radius: 6px; color: #9fb0c4; font-weight: 600; } .spans .on { background: #24374f; color: #fff; }
+aside { margin: 0; padding: 24px; border-left: 1px solid #24374f; margin-left: 20px; } h2 { margin-bottom: 8px; }
+.lv { position: relative; display: flex; justify-content: space-between; padding: 4px 6px; } .lv i { position: absolute; right: 0; top: 2px; bottom: 2px; border-radius: 3px; opacity: .2; } .mid { padding: 7px 6px; font-weight: 700; font-size: 17px; }
+.f { display: flex; justify-content: space-between; border: 1px solid #38506d; border-radius: 7px; padding: 9px 12px; margin-top: 8px; } .buy { margin-top: 12px; background: #5fd0a5; color: #06251a; text-align: center; padding: 12px; border-radius: 7px; font-weight: 700; }
+</style>
+<main><div class="top"><div><b>Sample Co</b><small>SMPL, prices in USD</small></div><div class="price" id="p"></div><span class="up" id="d"></span><div class="spans"><span>1D</span><span class="on">1M</span><span>1Y</span></div></div><svg id="c" width="660" height="490" style="margin-top:20px;display:block"></svg></main>
+<aside><h2>Order book</h2><div id="b"></div><h2 style="margin-top:16px">Buy SMPL</h2><div class="f"><small>Shares</small><b>40</b></div><div class="f"><small>Limit</small><b id="l"></b></div><div class="f"><small>Total</small><b id="s"></b></div><div class="buy">Review order</div></aside>
+<script>
+let s=11;const R=()=>(s=(s*16807)%2147483647)/2147483647;let v=171;const k=[];for(let i=0;i<34;i++){const o=v,c=o+(R()-.44)*5;k.push([o,c,Math.max(o,c)+R()*1.8,Math.min(o,c)-R()*1.8,R()]);v=c}
+const lo=Math.min(...k.map(x=>x[3])),hi=Math.max(...k.map(x=>x[2])),y=n=>370-(n-lo)/(hi-lo)*350,f=n=>n.toFixed(2);let g='';
+for(let i=0;i<5;i++){const n=lo+(hi-lo)*i/4;g+=`<line x1="0" x2="594" y1="${y(n)}" y2="${y(n)}" stroke="#1f3046"/>`;if(Math.abs(y(n)-y(v))>22)g+=`<text x="606" y="${y(n)+5}" fill="#9fb0c4" font-size="14">${f(n)}</text>`}
+k.forEach((x,i)=>{const X=8+i*17.4,u=x[1]>=x[0],q=u?'#5fd0a5':'#ff9a8b';g+=`<line x1="${X+5}" x2="${X+5}" y1="${y(x[2])}" y2="${y(x[3])}" stroke="${q}" stroke-width="1.5"/><rect x="${X}" y="${y(Math.max(x[0],x[1]))}" width="10" height="${Math.max(2,Math.abs(y(x[0])-y(x[1])))}" rx="1" fill="${q}"/><rect x="${X}" y="${470-x[4]*62}" width="10" height="${x[4]*62}" fill="#2c4462"/>`});
+g+=`<line x1="0" x2="594" y1="${y(v)}" y2="${y(v)}" stroke="#e8eef5" stroke-dasharray="3 4"/><rect x="598" y="${y(v)-13}" width="58" height="26" rx="5" fill="#e8eef5"/><text x="606" y="${y(v)+5}" fill="#0f1a29" font-size="14" font-weight="700">${f(v)}</text>`;c.innerHTML=g;
+p.textContent=f(v);const D=(v/k[0][0]-1)*100;d.textContent=(D>=0?'Up ':'Down ')+Math.abs(D).toFixed(1)+'%';if(D<0)d.className='down';l.textContent=f(v-.1);document.getElementById('s').textContent='$'+(40*(+f(v-.1))).toLocaleString('en-US',{minimumFractionDigits:2});
+const L=(n,q,w)=>`<div class="lv"><i style="width:${w}%;background:${q}"></i><span style="color:${q}">${f(n)}</span><span>${Math.round(w*9)}</span></div>`;
+b.innerHTML=[.4,.3,.2,.1].map(z=>L(v+z,'#ff9a8b',20+R()*70)).join('')+`<div class="mid">${f(v)}</div>`+[.1,.2,.3,.4].map(z=>L(v-z,'#5fd0a5',20+R()*70)).join('');
+</script>

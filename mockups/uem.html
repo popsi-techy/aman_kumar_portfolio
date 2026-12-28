@@ -1,0 +1,16 @@
+<!doctype html><meta charset="utf-8"><title>UEM mockup</title><link rel="stylesheet" href="./base.css">
+<style>
+body { width: 1120px; height: 700px; } header { background: #12283f; color: #fff; display: flex; gap: 26px; padding: 0 30px; height: 54px; align-items: center; font-weight: 600; } header span { opacity: .78; } header .on { opacity: 1; font-weight: 700; box-shadow: 0 3px 0 #7db4ea; line-height: 51px; }
+main { padding: 26px 30px; } .top { display: flex; justify-content: space-between; align-items: center; }
+.fleet { display: flex; gap: 4px; height: 46px; margin: 18px 0 10px; } .fleet i { border-radius: 6px; } .key { display: flex; gap: 4px; font-size: 14px; margin-bottom: 20px; } .key b { font-size: 20px; display: block; letter-spacing: -.02em; }
+.row { grid-template-columns: 1.3fr 1fr 1fr .9fr 1.3fr 96px; gap: 14px; height: 55px; } .head { height: 34px; }
+</style>
+<header><span class="on">Devices</span><span>Policies</span><span>Apps</span><span>Updates</span><span>Activity</span></header>
+<main><div class="top"><h1>1,284 devices</h1><span class="btn go">Enrol a device</span></div>
+<div class="fleet"><i style="flex:1102;background:#2f6ea8"></i><i style="flex:139;background:#e39a3b"></i><i style="flex:60;background:#b9c5d1"></i></div>
+<div class="key"><span style="flex:1102 0 0"><b>1,102</b>Meet policy</span><span style="flex:139 0 0;white-space:nowrap"><b>139</b>Need attention</span><span style="flex:60 0 0;text-align:right;white-space:nowrap"><b>43</b>Offline</span></div>
+<div id="t"></div></main>
+<script>
+const r=[['Finance laptop 014','Windows 11','Mei C.','Encrypted','2 updates behind','warn','Update'],['Warehouse scanner 7','Android 14','Shared','Encrypted','Screen lock is off','bad','Lock'],['Design laptop 022','macOS 15','Jonas W.','Encrypted','Meets policy','ok','Open'],['Field tablet 031','iPadOS 18','Amina R.','Encrypted','Meets policy','ok','Open'],['Reception desktop 2','Windows 10','Shared','Not encrypted','System is out of support','bad','Isolate'],['Sales phone 118','iOS 18','Leo M.','Encrypted','Meets policy','ok','Open'],['Lab workstation 5','Ubuntu 24.04','Sara K.','Encrypted','1 update behind','warn','Update']];
+t.innerHTML='<div class="row head"><span>Device</span><span>System</span><span>Used by</span><span>Storage</span><span>Status</span><span></span></div>'+r.map(x=>`<div class="row"><b>${x[0]}</b><span>${x[1]}</span><span>${x[2]}</span><span class="${x[3][0]=='N'?'bad':''}">${x[3]}</span><span class="${x[5]}">${x[4]}</span><span class="btn" style="text-align:center">${x[6]}</span></div>`).join('');
+</script>

@@ -1,0 +1,51 @@
+:root {
+  /* Type. Michroma, which has one weight, is for display only; everything you read is Manrope. */
+  --font-display: Michroma, 'Arial Black', Arial, sans-serif;
+  --font-text: 'Manrope Variable', system-ui, sans-serif;
+  --text-display: clamp(2.5rem, .5rem + 4.2vw, 5rem);
+  --text-title: clamp(2rem, 1.3rem + 2.2vw, 3.25rem);
+  --text-lead: clamp(1.1875rem, 1.08rem + 0.45vw, 1.5rem);
+  --text-body: clamp(1.0625rem, 1.03rem + 0.15vw, 1.1875rem);
+  --text-label: 0.9375rem;
+
+  /* Colour: white, ink and gold. Dark mode is below. */
+  color-scheme: light;
+  --wall: #eef2f7;
+  --on-wall: #14202f;
+  --paper: #ffffff;
+  --ink: #14202f;
+  --ink-soft: #4a5868;
+  --line: #d9e1ea;
+  --gold: #f6bd32;
+  --gold-hover: #ffcd50;
+  --gold-press: #e5a91c;
+  --on-gold: #1a1405;
+  --focus: #1c5fae;
+  --divide: 1px solid rgb(20 32 47 / .2);
+  --edge: 0 0 0 1px rgb(30 60 100 / .07);
+
+  /* Space and shape */
+  /* Side padding that keeps full-width sections on the same 1560px column. */
+  --column: max(var(--gutter), (100% - 1560px) / 2 + var(--gutter));
+  --gutter: clamp(20px, 5vw, 72px);
+  --radius: 14px;
+  --lift: 0 2px 4px rgb(28 52 84 / .08), 0 22px 44px -14px rgb(28 52 84 / .28);
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --wall: #0a0a0b;
+  --on-wall: #f5f2ea;
+  --paper: #161617;
+  --ink: #f5f2ea;
+  --ink-soft: #b5b1a6;
+  --line: #2c2c2e;
+  --focus: #f6bd32;
+  --divide: 1px solid rgb(255 255 255 / .18);
+  --edge: 0 0 0 1px rgb(255 255 255 / .1);
+  --lift: 0 2px 4px rgb(0 0 0 / .5), 0 26px 50px -10px rgb(0 0 0 / .8);
+}
+* { box-sizing: border-box; margin: 0; }
+body { font-family: var(--font-text); color: var(--ink); background: var(--wall); line-height: 1.55; -webkit-font-smoothing: antialiased; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+

@@ -1,0 +1,14 @@
+.screen { position: relative; height: 100vh; height: 100svh; min-height: 560px; }
+.comb-spot { position: absolute; width: 0; left: 66%; }
+.tall { top: calc(50% - 236px); }
+.short { top: 46%; left: 64%; }
+/* The seat line sits 23% up the canvas. */
+.perch { --w: 300px; position: absolute; width: var(--w); height: var(--w); left: calc(var(--w) / -2 + var(--comb-x, 0px)); top: calc(var(--w) * -.77 + var(--comb-y, 0px)); }
+.desk { position: absolute; top: 28px; right: clamp(20px, 5vw, 72px); width: 280px; height: 184px; border-radius: var(--radius); }
+@media (max-width: 700px) {
+  .comb-spot { left: 50%; }
+  .tall { top: calc(50% - 160px); }
+  .short { top: 58%; }
+  .perch { --w: 230px; }
+  .desk { width: 176px; height: 120px; top: 20px; right: 20px; }
+}

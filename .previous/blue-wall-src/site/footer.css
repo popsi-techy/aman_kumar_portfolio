@@ -1,0 +1,17 @@
+.footer { position: relative; padding-inline: var(--column); color: var(--on-wall); }
+/* And again at the bottom. */
+.footer::before { content: ''; position: absolute; z-index: -1; inset: -150px 0 0; background: linear-gradient(transparent, rgb(20 48 90 / .16) 70px, rgb(20 48 90 / .4) 190px); pointer-events: none; }
+.footer-inner { border-top: var(--divide); padding-block: clamp(40px, 5vw, 72px) 28px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: clamp(48px, 7vw, 96px) 48px; }
+.footer h2 { font-family: var(--font-display); font-weight: 400; font-size: clamp(1.875rem, 1rem + 3.4vw, 3.75rem); letter-spacing: -.03em; line-height: 1.2; margin-left: -.04em; }
+.footer a, .footer li span { display: inline-flex; align-items: center; min-height: 44px; }
+.footer a { color: inherit; text-underline-offset: 6px; text-decoration-thickness: 1.5px; }
+.footer :focus-visible { outline-color: var(--on-wall); }
+.email { margin-top: 12px; font-size: var(--text-lead); font-weight: 500; overflow-wrap: anywhere; }
+.footer ul { list-style: none; padding: 0; font-weight: 600; }
+.footer li a, .back { text-decoration: none; }
+.footer li a:hover, .back:hover { text-decoration: underline; }
+.footer li span { font-weight: 500; }
+.fine, .back { font-size: var(--text-label); }
+.fine { align-self: center; }
+.back { font-weight: 600; }
+@media (max-width: 680px) { .footer-inner { grid-template-columns: minmax(0, 1fr) auto; } .reach, .footer nav { grid-column: 1 / -1; } .footer-inner { gap: 32px 24px; } }

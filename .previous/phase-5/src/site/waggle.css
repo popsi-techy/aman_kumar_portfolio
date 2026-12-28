@@ -1,0 +1,8 @@
+.waggle { position: relative; }
+.waggle > * { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.waggle > img { object-fit: cover; transition: opacity .3s .1s; }
+/* Hidden from view only: it still carries the description. */
+.waggle[data-live] > img { opacity: 0; }
+.waggle > canvas { animation: wake .3s both; }
+@keyframes wake { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .waggle > img { transition: none; } .waggle > canvas { animation: none; } }

@@ -1,0 +1,7 @@
+.closing { max-width: 1560px; margin-inline: auto; padding: 0 var(--gutter) 56px; color: var(--on-wall); display: flex; flex-direction: column; align-items: flex-start; }
+.closing h2 { font-size: var(--text-title); font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
+.closing a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-underline-offset: 6px; text-decoration-thickness: 1.5px; }
+.closing a:hover { text-decoration-thickness: 3px; }
+.closing :focus-visible { outline-color: var(--on-wall); }
+.email { margin-top: 8px; font-size: var(--text-lead); font-weight: 500; overflow-wrap: anywhere; }
+.back { margin-top: 56px; font-size: var(--text-label); font-weight: 600; }

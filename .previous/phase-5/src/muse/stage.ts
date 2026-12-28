@@ -1,0 +1,172 @@
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { setFurDetail } from './fur';
+import { createRoom } from './props';
+import type { MuseRig } from './rig';
+
+/**
+ * One WebGL context for every mascot on the page. Each view is rendered in the
+ * shared buffer and copied to its own 2D canvas, so placements stay cheap and
+ * the browser's context limit never matters.
+ */
+export type Framing = 'full' | 'bust' | 'box' | 'edge';
+
+interface View { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; camera: THREE.PerspectiveCamera; set: MuseSet; visible: boolean; framing: Framing; dirty: boolean }
+
+let renderer: THREE.WebGLRenderer | undefined;
+let environment: THREE.Texture;
+const views = new Set<View>();
+const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+let frame = 0, last = 0;
+/** Set when this machine cannot keep up: fewer pixels and shorter fur shells. */
+let economy = false;
+const pace = { frames: 0, time: 0 };
+
+function getRenderer() {
+  if (renderer) return renderer;
+  renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+  renderer.setPixelRatio(1);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = false; // once per character per frame, however many views
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = 1;
+  renderer.setScissorTest(true);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  pmrem.dispose();
+  return renderer;
+}
+
+/** A lit scene holding one character. Several views may look at the same set. */
+export class MuseSet {
+  readonly scene = new THREE.Scene();
+  readonly room = createRoom();
+  readonly floor: THREE.Mesh;
+  constructor(readonly rig: MuseRig) {
+    getRenderer();
+    const { scene } = this;
+    scene.environment = environment;
+    scene.environmentIntensity = 0.38;
+    scene.add(rig.object, new THREE.HemisphereLight('#eaf3ff', '#8d8a92', 1.0));
+    const key = new THREE.DirectionalLight('#fff1de', 2.7);
+    key.position.set(-1.7, 4.4, 2.9);
+    key.castShadow = true;
+    key.shadow.mapSize.set(1024, 1024);
+    key.shadow.radius = 9;
+    key.shadow.bias = -0.0006;
+    key.shadow.normalBias = 0.035;
+    Object.assign(key.shadow.camera, { left: -1.7, right: 1.7, top: 1.8, bottom: -1.8, near: 1, far: 10 });
+    const rim = new THREE.DirectionalLight('#bcdcff', 1.5);
+    rim.position.set(2.6, 2.2, -2.8);
+    scene.add(key, rim);
+    // The shadow fades with distance so it never meets the canvas edge.
+    const shade = new THREE.ShadowMaterial({ color: '#0d2138', opacity: 0.3 });
+    shade.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace('void main() {', 'varying vec2 vFloor;\nvoid main() { vFloor = position.xy;');
+      shader.fragmentShader = shader.fragmentShader.replace('void main() {', 'varying vec2 vFloor;\nvoid main() {')
+        .replace('#include <tonemapping_fragment>', 'gl_FragColor.a *= 1. - smoothstep(.25, .92, length(vFloor));\n#include <tonemapping_fragment>');
+    };
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(8, 8), shade);
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -0.86;
+    floor.receiveShadow = true;
+    this.floor = floor;
+    this.room.visible = false;
+    scene.add(floor, this.room);
+  }
+}
+
+/** World units each framing must contain. */
+const framings: Record<Framing, { height: number; centre: number; width: number }> = {
+  full: { height: 2.95, centre: 0.5, width: 2.15 },
+  bust: { height: 2.3, centre: 0.78, width: 2.3 },
+  box: { height: 2.2, centre: 0.7, width: 2 },
+  edge: { height: 2.35, centre: 0.68, width: 2 },
+};
+
+function frameCamera(view: View, aspect: number) {
+  const { camera, framing } = view;
+  camera.aspect = aspect;
+  const { height, width, ...f } = framings[framing];
+  const need = Math.max(height, width / aspect);
+  // An edge view keeps the seat line at the same fraction of the canvas at any shape.
+  const centre = framing === 'edge' ? need * 0.27 : f.centre;
+  const distance = need / 2 / Math.tan((camera.fov * Math.PI) / 360);
+  camera.position.set(0, centre + distance * 0.17, distance);
+  camera.lookAt(0, centre, 0);
+  camera.updateProjectionMatrix();
+}
+
+function draw(view: View, castShadows: boolean) {
+  const gl = getRenderer(), { canvas } = view;
+  const ratio = economy ? 1 : Math.min(Math.max(window.devicePixelRatio, view.framing === 'bust' ? 2 : 1.5), 2);
+  const w = Math.round(canvas.clientWidth * ratio), h = Math.round(canvas.clientHeight * ratio);
+  if (!w || !h) return;
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; frameCamera(view, w / h); }
+  const size = gl.getSize(new THREE.Vector2());
+  if (size.x < w || size.y < h) gl.setSize(Math.max(size.x, w), Math.max(size.y, h), false);
+  gl.shadowMap.needsUpdate = castShadows;
+  gl.setViewport(0, 0, w, h);
+  gl.setScissor(0, 0, w, h);
+  setFurDetail(view.set.rig.object, !economy && canvas.clientHeight > 200);
+  view.set.room.visible = view.framing === 'box';
+  view.set.floor.visible = view.framing === 'full';
+  gl.render(view.set.scene, view.camera);
+  view.ctx.clearRect(0, 0, w, h);
+  view.ctx.drawImage(gl.domElement, 0, gl.domElement.height - h, w, h, 0, 0, w, h);
+}
+
+function tick(now: number) {
+  frame = requestAnimationFrame(tick);
+  // Fast screens gain nothing from more than 60 to 90 frames a second here.
+  if (now - last < 10.5) return;
+  const elapsed = now - last, dt = Math.min(elapsed / 1000, 0.1);
+  last = now;
+  const moved = new Set<MuseSet>();
+  for (const view of views) {
+    if (!view.visible || ((calm.matches || view.set.rig.frozen) && !view.dirty)) continue;
+    const first = !moved.has(view.set);
+    if (first) {
+      if (!calm.matches) view.set.rig.update(dt);
+      moved.add(view.set);
+    }
+    draw(view, first);
+    view.dirty = false;
+  }
+  // Over 100ms means a background tab, not a slow machine.
+  if (moved.size && !economy && elapsed < 100) {
+    pace.time += elapsed;
+    if (++pace.frames === 60) {
+      economy = pace.time / 60 > 30;
+      pace.frames = pace.time = 0;
+    }
+  }
+}
+
+/** Redraw as is. Needed after a seek when motion is reduced. */
+export function repaint(set: MuseSet) {
+  for (const v of views) if (v.set === set) v.dirty = true;
+}
+
+/** Ask for a repaint when motion is reduced and nothing is ticking. */
+export function invalidate(set: MuseSet) {
+  if (calm.matches) set.rig.settle();
+  repaint(set);
+}
+
+export function mount(canvas: HTMLCanvasElement, set: MuseSet, framing: Framing) {
+  const view: View = { canvas, ctx: canvas.getContext('2d')!, camera: new THREE.PerspectiveCamera(22, 1, 0.1, 50), set, visible: true, framing, dirty: true };
+  views.add(view);
+  const seen = new IntersectionObserver(([e]) => { view.visible = e.isIntersecting; view.dirty = true; });
+  const sized = new ResizeObserver(() => { view.dirty = true; });
+  seen.observe(canvas);
+  sized.observe(canvas);
+  if (views.size === 1) { last = performance.now(); frame = requestAnimationFrame(tick); }
+  return () => {
+    seen.disconnect();
+    sized.disconnect();
+    views.delete(view);
+    if (!views.size) cancelAnimationFrame(frame);
+  };
+}

@@ -1,0 +1,13 @@
+html { scroll-behavior: smooth; -webkit-tap-highlight-color: transparent; }
+main { outline: none; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+.skip { position: absolute; z-index: 10; left: 16px; top: -80px; padding: 12px 18px; border-radius: var(--radius); background: var(--paper); color: var(--ink); font-weight: 700; }
+.skip:focus { top: 16px; }
+/* During a change of theme, text on the wall turns as the wave reaches it (theme.ts sets --turn).
+   Only leaves are listed: a transition on a parent would restart its children's. */
+.turning :is(.topbar a, .intro h1 > span, .about, .work > h2, .past :is(h2, h3, p, li), .footer h2, .footer a, .footer li span, .fine) { transition: color .1s linear var(--turn, 0s); }
+
+/* The opening (arrival.ts): hidden while the wall loads, then uncovered by the shockwave. */
+.loading :is(.topbar, .intro > *, .waggle-box, .work > *, .past > *, .entry, .footer) { opacity: 0; }
+.arriving :is(.topbar, .intro > *, .waggle-box, .work > *, .past > *, .entry, .footer) { animation: arrive .7s cubic-bezier(.2, .7, .2, 1) var(--turn, 0s) backwards; }
+@keyframes arrive { from { opacity: 0; transform: translateY(18px); } }

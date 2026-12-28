@@ -1,0 +1,29 @@
+:root {
+  /* Type. Josefin Sans is for display only; everything you read is Manrope. */
+  --font-display: 'Josefin Sans Variable', 'Century Gothic', Futura, sans-serif;
+  --font-text: 'Manrope Variable', system-ui, sans-serif;
+  --text-display: clamp(3.375rem, 1.45rem + 6.6vw, 8rem);
+  --text-title: clamp(2rem, 1.3rem + 2.2vw, 3.25rem);
+  --text-lead: clamp(1.1875rem, 1.08rem + 0.45vw, 1.5rem);
+  --text-body: clamp(1.0625rem, 1.03rem + 0.15vw, 1.1875rem);
+  --text-label: 0.9375rem;
+
+  /* Colour */
+  --blue: #7b9dbd;
+  --blue-deep: #1b3350;
+  --paper: #ffffff;
+  --ink: #16263a;
+  --ink-soft: #4a5b70;
+  --line: #d7dfe8;
+  --on-wall: #ffffff;
+
+  /* Space and shape */
+  --gutter: clamp(20px, 5vw, 72px);
+  --radius: 14px;
+  --lift: 0 2px 4px rgb(8 20 40 / .22), 0 22px 44px -10px rgb(8 20 40 / .46);
+}
+* { box-sizing: border-box; margin: 0; }
+body { font-family: var(--font-text); color: var(--ink); background: var(--paper); line-height: 1.55; -webkit-font-smoothing: antialiased; }
+:focus-visible { outline: 3px solid var(--blue-deep); outline-offset: 3px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+

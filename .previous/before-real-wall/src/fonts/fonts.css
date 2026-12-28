@@ -1,0 +1,9 @@
+.faces { color: #fff; padding: 40px var(--gutter); display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr)); gap: 56px 48px; max-width: 1400px; }
+.faces .set { font-size: clamp(2rem, 4vw, 3.5rem); line-height: 1.08; white-space: nowrap; }
+.faces .note { margin-top: 14px; font-weight: 500; }
+.archivo .set { font-family: 'Archivo Variable'; font-stretch: 125%; font-weight: 600; letter-spacing: -.02em; }
+.michroma .set { font-family: Michroma; font-size: clamp(1.7rem, 3.3vw, 2.9rem); line-height: 1.25; letter-spacing: -.02em; }
+.syncopate .set { font-family: Syncopate; font-size: clamp(1.6rem, 3.1vw, 2.7rem); line-height: 1.25; text-transform: uppercase; letter-spacing: -.04em; }
+.unbounded .set { font-family: 'Unbounded Variable'; font-weight: 400; font-size: clamp(1.7rem, 3.3vw, 2.9rem); line-height: 1.2; letter-spacing: -.03em; }
+.krona .set { font-family: 'Krona One'; font-size: clamp(1.7rem, 3.3vw, 2.9rem); line-height: 1.22; letter-spacing: -.04em; }
+.tenor .set { font-family: 'Tenor Sans'; }
