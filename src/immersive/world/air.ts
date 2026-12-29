@@ -57,10 +57,19 @@ vec3 throughAir(vec3 c, vec3 at) {
  * sky, and again inside the towers' own material, which is why they sink into it with no hard edge.
  */
 export const SEA = { value: 1 }, DRIFT = { value: 0 }, CLOUDS = 62;
+/** Cloud has no hard top. Just above it the mist thins out with height, near things clearing first, so you never pop out of it. */
+const veil = /* glsl */ `
+vec3 cloudSea(vec3 c, vec3 at) {
+  c = seaOnly(c, at);
+  float y = cameraPosition.y, thin = clamp((94. - y) / 28., 0., 1.), thick = .075 * thin * thin * thin * thin * smoothstep(52., 68., y);
+  if (thick <= 0.) return c;
+  vec3 v = at - cameraPosition; float L = length(v); vec3 d = v / L; float far = min(L, 700.); if (d.y > 0.) far = min(far, (94. - y) / max(d.y, .02));
+  return mix(mix(haze(d), vec3(.26, .17, .12), .5), c, exp(-far * thick));
+}`;
 export const seaPart = /* glsl */ `
 uniform float uSea, uDrift;
 float swell(vec2 p) { vec2 q = p + vec2(uDrift * .8, uDrift * 1.6); float a = fbm(q / 58.), b = fbm(q / 17. + 7.); return (a - .48) * 46. + (abs(b - .5) * -2. + .3) * 7.; }
-vec3 cloudSea(vec3 c, vec3 at) {
+vec3 seaOnly(vec3 c, vec3 at) {
   if (uSea <= .001) return c;
   vec3 v = at - cameraPosition; float L = length(v), t = 0.; vec3 d = v / L;
   const float top = ${CLOUDS.toFixed(1)}, tall = 15.;
@@ -83,16 +92,16 @@ vec3 cloudSea(vec3 c, vec3 at) {
   // Inside the cloud there is no surface to see, only lit mist.
   cloud = mix(mix(haze(d), vec3(.26, .17, .12), .5), cloud, smoothstep(2., 45., t));
   return mix(c, cloud, cover);
-}`;
+}${veil}`;
 /** The same cloud for things that only pass through it: a flat layer, with none of the cost. Shaders with the full version take far longer to prepare. */
 const thinSea = /* glsl */ `
 uniform float uSea, uDrift;
-vec3 cloudSea(vec3 c, vec3 at) {
+vec3 seaOnly(vec3 c, vec3 at) {
   if (uSea <= .001) return c;
   vec3 v = at - cameraPosition; float L = length(v), top = ${CLOUDS.toFixed(1)} + (fbm((at.xz + vec2(uDrift * .8, uDrift * 1.6)) / 58.) - .48) * 40., dy = v.y / L;
   float under = at.y < top ? (cameraPosition.y > top ? (top - at.y) / max(-dy, .02) : L) : (cameraPosition.y < top ? (top - cameraPosition.y) / max(dy, .02) : 0.);
   return mix(c, mix(haze(v / L), vec3(.26, .17, .12), .5), (1. - exp(-min(under, L) * .075)) * uSea);
-}`;
+}${veil}`;
 type Edit = (shader: THREE.WebGLProgramParametersWithUniforms) => void;
 export function air<T extends THREE.Material>(material: T, key = '', edit?: Edit, deep = false): T {
   material.onBeforeCompile = (shader) => {
@@ -182,7 +191,7 @@ export function createWisps(list: [x: number, y: number, z: number, size: number
       float puff(vec2 q) { vec2 p = q * 2. - 1.; float r = dot(p, p); return smoothstep(.36, .8, fbm(q * vec2(2.2, 1.5) + vId * .37 + uTime * .01) * 1.25 * (1. - r) + .12 * (1. - r)) * smoothstep(1., .5, r); }
       void main() { float d = length(vAt - cameraPosition), a = puff(vUv) * smoothstep(5., 24., d) * smoothstep(330., 160., d); if (a < .004) discard;
         vec3 dir = normalize(vAt - cameraPosition); float s = max(dot(dir, SUN), 0.), thin = 1. - a, up = clamp((a - puff(vUv + vec2(.03, .06))) * 2.4 + .1, 0., 1.);
-        vec3 c = mix(vec3(.06, .08, .1), vec3(.16, .155, .155), vUv.y) + vec3(1.1, .5, .2) * (up * (.2 + pow(s, 3.)) + thin * pow(s, 8.) * .9);
+        vec3 c = mix(vec3(.06, .08, .1), vec3(.16, .155, .155), vUv.y) + vec3(1.1, .5, .2) * (up * (.2 + pow(s, 3.)) + thin * pow(s, 8.) * .9 * (1. - .85 * smoothstep(48., 60., cameraPosition.y) * smoothstep(92., 74., cameraPosition.y))); // no bright rims while inside the cloud
         gl_FragColor = vec4(mix(haze(dir), c, exp(-d * .004)), a * .62); }`,
   }), list.length);
   const m = new THREE.Matrix4(); list.forEach(([x, y, z, k], i) => mesh.setMatrixAt(i, m.makeScale(k, k, k).setPosition(x, y, z))); mesh.frustumCulled = false; mesh.renderOrder = 3;

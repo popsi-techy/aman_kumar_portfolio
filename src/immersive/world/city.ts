@@ -128,24 +128,29 @@ const cloth = () => air(new THREE.MeshStandardMaterial({ color: '#ffffff', rough
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vec3(.55, .3, .14);');
 });
 
-/** Damp asphalt with standing water. What it mirrors is a second drawing of the street from below, blurred where the road is rough. */
-export function createRoad(plaza: number) {
-  const uniforms = { uPlaza: { value: plaza }, uMirror: { value: null as THREE.Texture | null }, uMirrorAt: { value: new THREE.Matrix4() } };
+/** Damp asphalt with standing water, and the grounds of the university beside it: lawn, a stone forecourt, a path to the gate. What it mirrors is a second drawing of the street from below, blurred where the road is rough. */
+export function createRoad(campus: { x: number; z: number; turn: number; from: number; to: number }) {
+  const uniforms = { uCampus: { value: new THREE.Vector4(campus.x, campus.z, Math.sin(campus.turn), Math.cos(campus.turn)) }, uGrounds: { value: new THREE.Vector2(campus.z + campus.to, campus.z + campus.from) }, uMirror: { value: null as THREE.Texture | null }, uMirrorAt: { value: new THREE.Matrix4() } };
   const material = air(new THREE.MeshStandardMaterial({ color: '#26272a', roughness: 0.8, envMapIntensity: 0.25 }), 'road', (s) => {
     Object.assign(s.uniforms, uniforms);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uMirror; uniform mat4 uMirrorAt; uniform float uPlaza; float wet; float grit;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uMirror; uniform mat4 uMirrorAt; uniform vec4 uCampus; uniform vec2 uGrounds; float wet; float grit;')
       .replace('#include <color_fragment>', `#include <color_fragment>
         vec2 q = vAt.xz; float far = length(vAt - cameraPosition);
         grit = mix(n2(q * 46.) * .6 + n2(q * 110.) * .4, .5, smoothstep(6., 22., far));
         float worn = fbm(q * vec2(.55, .16)), pool = fbm(q * vec2(.21, .1) + 4.);
-        wet = smoothstep(.47, .56, pool + (n2(q * 2.4) - .5) * .05) * max(step(abs(q.x), 11.), step(q.y, uPlaza));
+        wet = smoothstep(.47, .56, pool + (n2(q * 2.4) - .5) * .05) * step(abs(q.x), 11.);
         diffuseColor.rgb *= (.5 + .75 * worn) * (.62 + .76 * grit);
         // Lane paint, worn through to the stones.
         float lane = (smoothstep(.09, .07, abs(abs(q.x) - 3.7)) * step(.42, fract(q.y / 7.)) + smoothstep(.07, .05, abs(abs(q.x) - .16)) + smoothstep(.09, .07, abs(abs(q.x) - 10.3))) * smoothstep(.34, .52, fbm(q * 1.7) + grit * .2);
-        lane *= step(uPlaza, q.y);
-        if (q.y < uPlaza) { // the square in front of the university: laid stone, two sizes
-          vec2 slab = q / vec2(2.4, 1.6); slab.x += .5 * mod(floor(slab.y), 2.); vec2 f = fract(slab), fw = fwidth(slab); float joint = 1. - smoothstep(.0, .012 + fw.x, min(f.x, 1. - f.x)) * smoothstep(.0, .016 + fw.y, min(f.y, 1. - f.y));
-          diffuseColor.rgb = mix(vec3(.11, .1, .088), vec3(.17, .155, .135), h21(floor(slab))) * (.5 + .75 * worn) * (.7 + .6 * grit) * (1. - .6 * joint * smoothstep(70., 30., far)); }
+        if (q.x < -17.3 && q.y > uGrounds.x && q.y < uGrounds.y) {
+          vec2 d = q - uCampus.xy, l = vec2(d.x * uCampus.w - d.y * uCampus.z, d.x * uCampus.z + d.y * uCampus.w); lane = 0.;
+          float ragged = (n2(q * 1.3) - .5) * .5, laid = max(smoothstep(.2, -.2, max(abs(l.x) - 19., l.y - 17.)), smoothstep(.2, -.2, abs(l.x) - 5.4 + ragged * .3));
+          vec2 slab = l / vec2(2.4, 1.6); slab.x += .5 * mod(floor(slab.y), 2.); vec2 e = fract(slab), fw = fwidth(l / vec2(2.4, 1.6)); float joint = 1. - smoothstep(.0, .012 + fw.x, min(e.x, 1. - e.x)) * smoothstep(.0, .016 + fw.y, min(e.y, 1. - e.y));
+          vec3 paved = mix(vec3(.11, .1, .088), vec3(.17, .155, .135), h21(floor(slab))) * (.5 + .75 * worn) * (.7 + .6 * grit) * (1. - .6 * joint * smoothstep(70., 30., far));
+          // Grass, gone yellow in patches, with fallen leaves.
+          float tuft = mix(n2(q * vec2(31., 19.)) * n2(q * 7.) * 1.7, .45, smoothstep(12., 45., far)), leaf = step(.8, n2(q * 9.)) * smoothstep(.45, .6, fbm(q * .35 + 7.)) * smoothstep(60., 20., far);
+          vec3 lawn = mix(vec3(.052, .068, .02), vec3(.13, .1, .038), smoothstep(.4, .68, fbm(q * .3))) * (.45 + 1.1 * tuft); lawn = mix(lawn, vec3(.26, .13, .03), leaf * .8);
+          wet = laid * smoothstep(.47, .56, pool + (n2(q * 2.4) - .5) * .05); diffuseColor.rgb = mix(lawn, paved, laid); }
         diffuseColor.rgb = mix(diffuseColor.rgb, abs(q.x) < 1. ? vec3(.42, .25, .04) : vec3(.4, .39, .36), clamp(lane, 0., 1.) * .8);
         float crack = smoothstep(.022, .0, abs(fbm(q * .42 + 20.) - .5)) * smoothstep(.4, .6, n2(q * .3)) * smoothstep(40., 12., far);
         diffuseColor.rgb *= 1. - .75 * crack; diffuseColor.rgb *= mix(1., .3, wet);`)
@@ -160,17 +165,18 @@ export function createRoad(plaza: number) {
         outgoingLight = mix(outgoingLight + soft * (.045 + .5 * pow(1. - c, 4.)) * (.45 + .8 * grit), outgoingLight * .6 + clear * min(1., F * 1.6 + .05), wet);
         #include <opaque_fragment>`);
   });
-  const road = new THREE.Mesh(new THREE.PlaneGeometry(120, 620).rotateX(-Math.PI / 2), material);
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(460, 620).rotateX(-Math.PI / 2), material);
   road.position.set(0, 0, -240); road.receiveShadow = true;
   return { road, uniforms };
 }
 
 /** Ground kept free for a building of its own: which side, and from where to where along the street. */
 export interface Plot { side: number; from: number; to: number }
-export interface Plan { plots: Plot[]; towers: Place[]; bridge: number; plaza: number; campus: number }
+export interface Plan { plots: Plot[]; towers: Place[]; bridge: number; campus: number; grounds: { from: number; to: number } }
 
 /** `near` is what you only see from the street; it is left out while you are up in the sky. */
-export function createCity({ plots, towers: built, bridge, plaza, campus }: Plan) {
+export function createCity({ plots, towers: built, bridge, campus, grounds }: Plan) {
+  const end = grounds.to - 10, open = grounds.from; // how far the street is dressed, and where the university's railings begin
   const g = new THREE.Group(), near = new THREE.Group(), r = chance(77), box = new THREE.BoxGeometry(1, 1, 1);
   const towers: Place[] = [...built], ledges: Place[] = [], fins: Place[] = [], roofs: Place[] = [], kerbs: Place[] = [], ironwork: Place[] = [], units: Place[] = [], pipes: Place[] = [], awnings: Place[] = [];
   const stone = concrete('#74716b'), dark = concrete('#33353a', 0.7), crown = concrete('#33353a', 0.7, true), steel = air(new THREE.MeshStandardMaterial({ color: '#4c5056', roughness: 0.42, metalness: 0.85 }));
@@ -178,7 +184,7 @@ export function createCity({ plots, towers: built, bridge, plaza, campus }: Plan
     for (let z = 34; z > -400;) {
       let w = 15 + r() * 13; const plot = plots.find((p) => p.side === side && z > p.to && z - w < p.from);
       if (plot) { if (z <= plot.from + 0.5) { z = plot.to; continue; } w = z - plot.from; if (w < 5) { z = plot.from; continue; } }
-      const d = 20 + r() * 10, luck = r(), open = z < plaza ? 34 : 0, h = 24 + luck * luck * 62 + (z < campus - 35 ? 24 : 0), x = side * (17.5 + open + d / 2 + (r() < 0.2 ? 4 : 0)), at = z - w / 2, face = x - (side * d) / 2;
+      const d = 20 + r() * 10, luck = r(), h = z < campus + 10 ? 24 + luck * 24 : 24 + luck * luck * 62, x = side * (17.5 + d / 2 + (r() < 0.2 ? 4 : 0)), at = z - w / 2, face = x - (side * d) / 2;
       const gap = z < bridge + 13 && z > bridge - 13; // where the bridge crosses
       if (!gap) {
         towers.push([x, h / 2, at, d, h, w - 0.6]);
@@ -188,7 +194,7 @@ export function createCity({ plots, towers: built, bridge, plaza, campus }: Plan
         const n = Math.round(w / 3.1); if (r() < 0.6) for (let i = 0; i <= n; i++) fins.push([face - side * 0.16, 5 + (h - 5) / 2, at - w / 2 + 0.3 + ((w - 0.6) * i) / n, 0.55, h - 5, 0.42]);
         for (let i = 0; i < 4; i++) roofs.push([x + (r() - 0.5) * d * 0.6, h + 1.2, at + (r() - 0.5) * w * 0.6, 2 + r() * 3, 2.4 + r() * 3, 2 + r() * 3]);
         // Things people fix to buildings. They catch the low sun and throw long shadows down the wall.
-        if (z > plaza) {
+        if (z > end) {
           const wall = face - side * 0.02, out = -side, left = at - w / 2 + 1.5, right = at + w / 2 - 1.5;
           for (let i = 0; i < 7; i++) if (r() < 0.75) { const y = 5 + 3.7 * (1 + Math.floor(r() * Math.max(1, (Math.min(h, 34) - 9) / 3.7))) + 0.35; units.push([wall + out * 0.3, y, left + r() * (right - left), 0.55, 0.46, 0.82]); }
           const drain = r() < 0.5 ? left - 0.9 : right + 0.9; pipes.push([wall + out * 0.12, h / 2, drain, 0.13, h, 0.13]);
@@ -210,9 +216,9 @@ export function createCity({ plots, towers: built, bridge, plaza, campus }: Plan
       }
       z -= w;
     }
-    kerbs.push([side * 14.2, 0.09, (plaza + 40) / 2, 6.2, 0.18, 40 - plaza]);
+    kerbs.push([side * 14.2, 0.09, (end + 40) / 2, 6.2, 0.18, 40 - end]);
     // Blocks behind the street and under the flight. From above only their heads show; from the street they are hidden.
-    for (let z = 430; z > -400; z -= 27) for (const x of z > 36 ? [31, 66, 104, 150] : [66, 104, 150]) { const luck = r(), h = (x > 60 ? 38 : 30) + luck * luck * (x > 60 ? 88 : 46), w = 16 + r() * 8; towers.push([side * (x + r() * 7), h / 2, z - 13, 18 + r() * 8, h, w]); if (r() < 0.4) towers.push([side * (x + 2), h + 5, z - 13, 9, 10, 9]); for (let i = 0; i < 4; i++) roofs.push([side * (x + 4) + (r() - 0.5) * 11, h + 0.9, z - 13 + (r() - 0.5) * 11, 1.6 + r() * 3.4, 1.8 + r() * 2.6, 1.6 + r() * 3]); for (const e of [-1, 1]) roofs.push([side * (x + 4), h + 0.4, z - 13 + e * w * 0.46, 20, 1.1, 0.5]); if (r() < 0.45) roofs.push([side * (x + 5), h + 8, z - 11, 0.3, 17, 0.3]); }
+    for (let z = 430; z > -400; z -= 27) for (const x of z > 36 ? [31, 66, 104, 150] : side < 0 && z > campus - 140 && z < campus + 140 ? [] : [66, 104, 150]) { const luck = r(), h = (x > 60 ? 38 : 30) + luck * luck * (x > 60 ? 88 : 46), w = 16 + r() * 8; towers.push([side * (x + r() * 7), h / 2, z - 13, 18 + r() * 8, h, w]); if (r() < 0.4) towers.push([side * (x + 2), h + 5, z - 13, 9, 10, 9]); for (let i = 0; i < 4; i++) roofs.push([side * (x + 4) + (r() - 0.5) * 11, h + 0.9, z - 13 + (r() - 0.5) * 11, 1.6 + r() * 3.4, 1.8 + r() * 2.6, 1.6 + r() * 3]); for (const e of [-1, 1]) roofs.push([side * (x + 4), h + 0.4, z - 13 + e * w * 0.46, 20, 1.1, 0.5]); if (r() < 0.45) roofs.push([side * (x + 5), h + 8, z - 11, 0.3, 17, 0.3]); }
   }
   // The skyline beyond, only shapes in the haze. A clear slot is left for the sun.
   for (let i = 0; i < 46; i++) { const x = (r() - 0.5) * 520, h = 40 + r() * 130, w = 18 + r() * 26; if (Math.abs(x - 35) > 48) towers.push([x, h / 2, -430 - r() * 150, w, h, 24]); }
@@ -221,7 +227,7 @@ export function createCity({ plots, towers: built, bridge, plaza, campus }: Plan
   // One tower has come down against the next: floors, columns and torn edges, seen against the sun.
   const wreck = new THREE.Group(), slabs: Place[] = [], posts: Place[] = [];
   for (let f = 0; f < 30; f++) { const cut = f > 21 ? (f - 21) * 1.7 : 0; slabs.push([cut / 2 + (r() - 0.5) * 0.4, f * 3.8, 0, 22 - cut, 0.5, 18]); for (let a = 0; a < 5; a++) for (let b = 0; b < 3; b++) if (a * 5 - 10 > cut - 11 && r() > 0.08) posts.push([a * 5 - 10, f * 3.8 + 1.9, b * 8 - 8, 0.8, 3.8, 0.8]); if (r() > 0.45) slabs.push([(r() - 0.5) * 12, f * 3.8 + 1.9, 9, 5 + r() * 7, 3.6, 0.25]); }
-  wreck.add(scatter(box, crown, slabs), scatter(box, crown, posts)); wreck.position.set(-122, -4, campus - 92); wreck.rotation.set(0.05, 0.3, -0.36); g.add(wreck);
+  wreck.add(scatter(box, crown, slabs), scatter(box, crown, posts)); wreck.position.set(-104, -4, campus - 215); wreck.rotation.set(0.05, 0.3, -0.36); g.add(wreck);
 
   // A road bridge overhead, broken off at one side.
   const deck: Place[] = [[-9, 9.6, bridge, 62, 1.5, 11], [-9, 10.8, bridge + 5.3, 62, 1, 0.3], [-9, 10.8, bridge - 5.3, 62, 1, 0.3], [27, 8.2, bridge, 13, 1.4, 11, 0, 0, -0.42]];
@@ -231,8 +237,8 @@ export function createCity({ plots, towers: built, bridge, plaza, campus }: Plan
 
   // Street furniture: lamps, signals, sagging cables. Close things that pass the eye give the rest its distance.
   const poles: Place[] = [], heads: Place[] = [], glow: Place[] = [], cables: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < 13; i++) { const s = i % 2 ? 1 : -1, z = 8 - i * 27; if (z < plaza || plots.some((p) => p.side === s && z < p.from + 4 && z > p.to)) continue; const lean = i === 4 || i === 9 ? s * -0.24 : (r() - 0.5) * 0.04; poles.push([s * 11.9, 4.2, z, 0.17, 8.4, 0.17, 0, 0, lean]); poles.push([s * 10.7 + lean * -8, 8.35, z, 2.6, 0.11, 0.11, 0, 0, lean]); heads.push([s * 9.5 + lean * -8, 8.3, z, 0.95, 0.15, 0.36]); if (i % 3) glow.push([s * 9.5 + lean * -8, 8.215, z, 0.72, 0.02, 0.24]); }
-  for (const [i, z] of [-44, bridge + 26, bridge - 41, bridge - 87, bridge - 127].entries()) { if (z < plaza + 6) continue;
+  for (let i = 0; i < 13; i++) { const s = i % 2 ? 1 : -1, z = 8 - i * 27; if (z < end || plots.some((p) => p.side === s && z < p.from + 4 && z > p.to)) continue; const lean = i === 4 || i === 9 ? s * -0.24 : (r() - 0.5) * 0.04; poles.push([s * 11.9, 4.2, z, 0.17, 8.4, 0.17, 0, 0, lean]); poles.push([s * 10.7 + lean * -8, 8.35, z, 2.6, 0.11, 0.11, 0, 0, lean]); heads.push([s * 9.5 + lean * -8, 8.3, z, 0.95, 0.15, 0.36]); if (i % 3) glow.push([s * 9.5 + lean * -8, 8.215, z, 0.72, 0.02, 0.24]); }
+  for (const [i, z] of [-44, bridge + 26, bridge - 41, bridge - 87, bridge - 127].entries()) { if (z < open + 4) continue;
     const from = new THREE.Vector3(-17, 9 + r() * 5, z), to = new THREE.Vector3(17, 8 + r() * 6, z - 6 + r() * 12), mid = from.clone().lerp(to, 0.5); mid.y -= 1.6 + r() * 1.6;
     for (let k = 0; k < 3; k++) cables.push(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(from.clone().add(new THREE.Vector3(0, k * 0.5, 0)), mid.clone().add(new THREE.Vector3(0, k * 0.8, k)), to.clone().add(new THREE.Vector3(0, k * 0.4, 0))), 30, 0.028, 5));
     for (const x of [-5.5, 5.5]) if (i < 4) { heads.push([x, 6.7, z, 0.42, 1.25, 0.36, 0, 0, (r() - 0.5) * 0.12]); poles.push([x, 7.7, z, 0.05, 1.4, 0.05]); }
@@ -243,8 +249,8 @@ export function createCity({ plots, towers: built, bridge, plaza, campus }: Plan
   // Rubble, thickest along the kerbs and under the broken bridge.
   const rock = (detail: number) => { const shape = new THREE.IcosahedronGeometry(0.5, detail), p = shape.attributes.position; for (let i = 0; i < p.count; i++) { const k = 0.72 + 0.5 * Math.abs(Math.sin(p.getX(i) * 9.1 + p.getY(i) * 7.3 + p.getZ(i) * 5.7)); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } shape.computeVertexNormals(); return shape; };
   const stones: Place[] = [], slabs2: Place[] = [];
-  for (let i = 0; i < 1500; i++) { const s = r() < 0.5 ? -1 : 1, heap = i < 420, z = heap ? bridge + (r() - 0.5) * 20 : 20 - r() * (26 - plaza), x = heap ? 12 + r() * 9 : s * (8.4 + Math.pow(r(), 0.6) * 8), k = 0.08 + Math.pow(r(), 5) * (heap ? 2.2 : .7); stones.push([x, heap ? (1 - Math.abs(z - bridge) / 11) * 1.8 * r() : k * 0.2, z, k * (1 + r()), k * (0.6 + r() * 0.5), k * (1 + r()), r() * 6, r() * 6, r() * 6]); }
-  for (let i = 0; i < 60; i++) { const s = r() < 0.5 ? -1 : 1, z = 6 - r() * (2 - plaza); if (plots.some((p) => p.side === s && z < p.from + 14 && z > p.to)) continue; slabs2.push([s * (11 + r() * 4), 0.35 + r() * 0.5, z, 1 + r() * 2.4, 0.22, 0.8 + r() * 1.7, r() * 0.7, r() * 3, r() * 0.8]); }
+  for (let i = 0; i < 1500; i++) { const s = r() < 0.5 ? -1 : 1, heap = i < 420, z = heap ? bridge + (r() - 0.5) * 20 : 20 - r() * (16 - open), x = heap ? 12 + r() * 9 : s * (8.4 + Math.pow(r(), 0.6) * 8), k = 0.08 + Math.pow(r(), 5) * (heap ? 2.2 : .7); stones.push([x, heap ? (1 - Math.abs(z - bridge) / 11) * 1.8 * r() : k * 0.2, z, k * (1 + r()), k * (0.6 + r() * 0.5), k * (1 + r()), r() * 6, r() * 6, r() * 6]); }
+  for (let i = 0; i < 60; i++) { const s = r() < 0.5 ? -1 : 1, z = 6 - r() * (2 - open); if (plots.some((p) => p.side === s && z < p.from + 14 && z > p.to)) continue; slabs2.push([s * (11 + r() * 4), 0.35 + r() * 0.5, z, 1 + r() * 2.4, 0.22, 0.8 + r() * 1.7, r() * 0.7, r() * 3, r() * 0.8]); }
   // Traffic barriers.
   const profile = new THREE.Shape([[-0.32, 0], [0.32, 0], [0.32, 0.09], [0.14, 0.34], [0.09, 0.9], [-0.09, 0.9], [-0.14, 0.34], [-0.32, 0.09]].map(([x, y]) => new THREE.Vector2(x, y)));
   const barrier = new THREE.ExtrudeGeometry(profile, { depth: 3, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 1 }), blocks: Place[] = [];

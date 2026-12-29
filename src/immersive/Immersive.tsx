@@ -43,7 +43,8 @@ export default function Immersive({ onLeave }: { onLeave: () => void }) {
     const page = document.getElementById('root')!; page.inert = true; back.current!.focus({ preventScroll: true });
     const parts = [...view.querySelectorAll<HTMLElement>('.stop')];
     const read = () => {
-      const u = view.scrollTop / parts[0].offsetHeight; world?.go(calm ? Math.round(u) : u); setNow(Math.round(u));
+      // Stops differ in height, so a long leg of the flight gets a longer scroll.
+      const y = view.scrollTop, on = Math.max(0, parts.findLastIndex((p) => p.offsetTop <= y + 0.5)), u = on + Math.max(0, y - parts[on].offsetTop) / parts[on].offsetHeight; world?.go(calm ? Math.round(u) : u); setNow(Math.round(u));
       parts.forEach((p, i) => { const d = u - i, k = d < 0 ? (d + 0.32) / 0.22 : (0.52 - d) / 0.2; (p.firstElementChild as HTMLElement).style.setProperty('--seen', `${i === 0 && d < 0 ? 1 : i === parts.length - 1 && d > 0 ? 1 : Math.min(1, Math.max(0, k))}`); });
     };
     view.addEventListener('scroll', read, { passive: true, signal }); addEventListener('resize', read, { signal });
@@ -60,7 +61,7 @@ export default function Immersive({ onLeave }: { onLeave: () => void }) {
     return () => { gone = true; off.abort(); page.inert = false; world?.dispose(); };
   }, [onLeave]);
 
-  const jump = (i: number) => scroller.current!.scrollTo({ top: i * scroller.current!.querySelector<HTMLElement>('.stop')!.offsetHeight, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  const jump = (i: number) => scroller.current!.scrollTo({ top: scroller.current!.querySelectorAll<HTMLElement>('.stop')[i].offsetTop, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   const jumps = scenes.flatMap((s, i) => (s.jump ? [{ label: s.jump, i }] : []));
   const current = [...jumps].reverse().find((j) => now >= j.i);
 
@@ -77,7 +78,7 @@ export default function Immersive({ onLeave }: { onLeave: () => void }) {
       </div>
       <div className="track" ref={scroller} tabIndex={0} aria-label="Journey">
         {scenes.map((s) => (
-          <section key={s.id} className={`stop ${s.side}`}>
+          <section key={s.id} className={`stop ${s.side}${s.id === 'study' ? ' far' : ''}`}>
             <div className="pane" style={{ '--seen': 0 } as CSSProperties}>
               {state === 'flat' && s.picture && <img src={s.picture} alt="" />}
               <div className="words">{s.words}</div>

@@ -72,13 +72,14 @@ One journey, always towards the sun along -z:
 1. **Sky:** projects above a sea of cloud. Plates fly up and lock into a screen carried by four rotors.
 2. **Dive** through the cloud to the street.
 3. **Street:** one office building per company. A later role at the same company is one floor up, so the visitor rises with the promotion. Two floors at most.
-4. **University square:** six columns, a dome, and the school name from the content file.
-5. **Climb** back above the clouds to the contact words.
+4. **University:** six columns, a dome, and the school name from the content file. It stands in its own grounds on the left, square to the street, with railings, trees, a gate and a path. Behind it are college buildings only: a clock tower and gabled halls. The road carries on past it. It first stood across the end of the road, and the owner said it "appears out of nowhere". A diagonal view with glass towers behind was turned down next, so keep it straight on and keep towers out from behind it.
+5. **Climb** back above the clouds to the contact words. The owner found this "too sudden": it is now a slow rise and turn together, with twice the scrolling (`.stop.far` in `immersive.css`).
 
 How the parts fit:
 
+- `CAMPUS` in `places.ts` sets where the university stands and how far it is turned; `onCampus()` gives points relative to its porch. The flight passes under the bridge, then makes a full left turn through the gate. The education words are always on the right.
 - `sides.ts` turns the content into buildings, floors and left or right. The subject takes one side and the words the other.
-- Scroll becomes one number, `u`: 0 is the arrival, stop `i` is at `i + 1`. `pose()` in `world/index.ts` places the camera from it.
+- Scroll becomes one number, `u`: 0 is the arrival, stop `i` is at `i + 1`. Stops may differ in height, so work out `u` from each stop's `offsetTop`, never from one shared height. `pose()` in `world/index.ts` places the camera from it.
 - Every world material goes through `air(material, key, edit)` in `air.ts`, which adds haze and cloud. `key` must be unique for each different shader edit, or three.js reuses the wrong program.
 - Only the sky and the towers use the detailed cloud (`seaPart`). Everything else uses a flat, cheap one (`thinSea`).
 - `facade()` in `city.ts` reads only the instance matrix, so its boxes need world coordinates. Do not put them in a rotated group. Office towers go in through `Plan.towers`.
@@ -102,6 +103,9 @@ How the parts fit:
 - `src/muse/shadows.ts` replaces part of three.js's own shadow code. Check Waggle after every three.js update.
 
 **Design**
+- A place needs an approach. Let people glimpse it, then pass its edge, gate and path before they arrive.
+- A surface you fly through needs something on the far side of it. The cloud used to go from full fog to clear in one frame; `veil` in `air.ts` now thins it with height. Check frames very close together at any crossing.
+- Never aim the camera at a fixed point it is about to pass: it swings round backwards. On the street the flight is steered by direction (`facing()` in `world/index.ts`). After changing the path, print the heading along it; stills can miss this.
 - Keep bright things (lamps, frames, sun) out from behind the words. Moving the object works better than a darker overlay.
 - A dark patch behind text looks like a hole unless its edge is very soft.
 - Real proportions make buildings believable: here the columns are about nine diameters tall.
@@ -121,9 +125,11 @@ Last results for the flight, in Firefox on a laptop with integrated graphics:
 
 | | Desktop size | Phone size |
 |---|---|---|
-| Frames a second | 49 to 65 | 70 to 86 |
-| Lowest contrast, normal text | 5.5:1 | 8.4:1 |
+| Frames a second | 42 to 65 | 70 to 86 |
+| Lowest contrast, normal text | 5.1:1 | 7.4:1 |
 | Lowest contrast, large heading | 4.6:1 | 8.7:1 |
+
+After the cloud was softened, a later run gave 58 to 76 once sharpness had dropped to 70%, but 29 to 36 on whichever stretch was scrolled first, before it dropped. That slow start is not solved.
 
 Opening the flight took about 13 seconds on a cold first visit and 4 to 5 after that. The long first visit is the main known weakness.
 

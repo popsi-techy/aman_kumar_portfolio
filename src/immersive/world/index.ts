@@ -5,7 +5,7 @@ import { automobile } from './automobile';
 import { createCity, createRoad } from './city';
 import { createLens } from './lens';
 import { armour, car, machine, skeleton } from './machine';
-import { createCampus, createOffice, createRotors, floorAt } from './places';
+import { CAMPUS, createCampus, createOffice, createRotors, floorAt, onCampus } from './places';
 import { plan, type Stop } from '../sides';
 import wideLight from '../assets/visor-wide-light.webp';
 import wideTint from '../assets/visor-wide-tint.webp';
@@ -37,11 +37,12 @@ export async function createWorld(canvas: HTMLCanvasElement, stops: Stop[], calm
   progress(0.35);
 
   const scene = new THREE.Scene(), { dome, environment } = createSky(renderer), layout = plan(stops), offices = layout.offices.map((o, i) => createOffice(o.company, o.rooms, o.side, -16 - i * BLOCK, pictures.filter((p) => p), i + 1)),
-    far = -16 - max(0, offices.length - 1) * BLOCK, bridge = far - 31, plaza = far - 72, campusAt = far - 137, { road, uniforms: mirror } = createRoad(plaza), embers = createEmbers(1500);
+    far = -16 - max(0, offices.length - 1) * BLOCK, bridge = far - 31, campusAt = far - 137, { road, uniforms: mirror } = createRoad({ ...CAMPUS, z: campusAt }), embers = createEmbers(1500);
   scene.environment = environment; scene.environmentIntensity = 0.9;
-  const smoke = createSmoke([[-95, 10, campusAt - 115, 150, 190], [130, 0, campusAt - 165, 170, 210], [-60, 0, campusAt - 40, 60, 80]]);
-  const city = createCity({ plots: layout.offices.map((o, i) => ({ side: o.side, from: -16 - i * BLOCK + 13.4, to: -16 - i * BLOCK - 13.4 })), towers: offices.map((o) => o.tower), bridge, plaza, campus: campusAt });
-  const study = stops.find((q) => q.kind === 'campus'), campus = study?.kind === 'campus' ? createCampus(study.name, -17, campusAt) : null;
+  const smoke = createSmoke([[-95, 10, campusAt - 115, 150, 190], [130, 0, campusAt - 165, 170, 210], [-170, 0, campusAt - 210, 60, 80]]);
+  const grounds = { side: -1, from: campusAt + CAMPUS.from, to: campusAt + CAMPUS.to };
+  const city = createCity({ plots: [...layout.offices.map((o, i) => ({ side: o.side, from: -16 - i * BLOCK + 13.4, to: -16 - i * BLOCK - 13.4 })), grounds], towers: offices.map((o) => o.tower), bridge, campus: campusAt, grounds });
+  const study = stops.find((q) => q.kind === 'campus'), campus = study?.kind === 'campus' ? createCampus(study.name, campusAt) : null;
   // Down here only from the street; none of it can be seen through the cloud.
   const street = new THREE.Group(); street.add(road, city.near, ...offices.map((o) => o.group)); if (campus) street.add(campus.group);
   const tufts = (() => { let a = 41; const r = () => { a = (a * 16807) % 2147483647; return a / 2147483647; }; return createWisps([...Array.from({ length: 30 }, (): [number, number, number, number] => { const s = r() < 0.5 ? -1 : 1; return [s * (11 + r() * 46), HIGH - 26 + r() * 24, 330 - r() * 250, 14 + r() * 26]; }), ...Array.from({ length: 12 }, (): [number, number, number, number] => [(r() - 0.5) * 40, 48 + r() * 48, 128 - r() * 72, 22 + r() * 22]), ...Array.from({ length: 9 }, (): [number, number, number, number] => [(r() - 0.5) * 70, 58 + r() * 34, campusAt - 20 - r() * 80, 20 + r() * 24])]); })();
@@ -57,7 +58,7 @@ export async function createWorld(canvas: HTMLCanvasElement, stops: Stop[], calm
   const under = (() => { const c = document.createElement('canvas'); c.width = 128; c.height = 64; const g = c.getContext('2d')!; g.filter = 'blur(7px)'; g.fillRect(20, 15, 88, 34); return new THREE.CanvasTexture(c); })();
   const patch = (opacity = 0.93) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(6.1, 3).rotateX(-PI / 2), new THREE.MeshBasicMaterial({ map: under, color: '#000', transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); m.position.y = 0.012; m.renderOrder = 1; return m; };
   // Cars left where they stopped.
-  const parked: THREE.Group[] = [], parts = car(), wrecks: [x: number, z: number, turn: number, paint: string, age: number, lit?: boolean, tip?: number][] = [[-7.4, 14, 1.45, '#7d868c', 0.7], [6.6, -16, 1.72, '#6d1a13', 0.45, true], [-7.4, -50, -1.2, '#a3a5a3', 0.8], [-7.6, bridge + 34, 1.4, '#b87413', 0.5, true], [-6.4, bridge - 9, 2.3, '#22405c', 0.7], [6.8, plaza + 12, 1.2, '#50575b', 0.9]];
+  const parked: THREE.Group[] = [], parts = car(), wrecks: [x: number, z: number, turn: number, paint: string, age: number, lit?: boolean, tip?: number][] = [[-7.4, 14, 1.45, '#7d868c', 0.7], [6.6, -16, 1.72, '#6d1a13', 0.45, true], [-7.4, -50, -1.2, '#a3a5a3', 0.8], [-7.6, bridge + 34, 1.4, '#b87413', 0.5, true], [-6.4, bridge - 9, 2.3, '#22405c', 0.7], [6.8, bridge - 29, 1.2, '#50575b', 0.9]];
   for (const [i, [x, z, turn, paint, age, lit = false, tip = 0]] of wrecks.entries()) { const m = automobile({ paint, age, lit, seed: i + 1 }); m.position.set(x, 0, z); m.rotation.set(tip, turn, 0); const dark = patch(); dark.position.x = x; dark.position.z = z; dark.rotation.y = turn; const both = new THREE.Group(); both.add(m, dark); both.userData.z = z; parked.push(both); street.add(both); }
 
   const border: [number, number][] = [[-SCREEN.w / 2, SCREEN.h / 2], [SCREEN.w / 2, SCREEN.h / 2], [SCREEN.w / 2, -SCREEN.h / 2], [-SCREEN.w / 2, -SCREEN.h / 2]];
@@ -116,34 +117,43 @@ export async function createWorld(canvas: HTMLCanvasElement, stops: Stop[], calm
   const views = made.map(({ place, side, stop }): View => {
     if (stop.kind === 'screen') return { eye: new V(place.x * 0.12 - side * 2.1, place.y - 1.8, place.z + FRONT), at: place.clone(), side, words: side, middle: 0, edge: 0.55, back: 2.6, off: 0.25 };
     if (stop.kind === 'office') return { eye: new V(side * 5.2, place.y + 0.5, place.z + 12), at: place.clone().add(new V(0, -0.1, 0)), side, words: side, middle: 0, edge: 0.55, back: 5, off: 0.21 };
-    if (stop.kind === 'campus') return { eye: new V(10, 5.2, campusAt + 56), at: new V(-14, 14, campusAt), side, words: side, middle: 0, edge: 0.55, back: 16, off: 0.17 };
+    if (stop.kind === 'campus') return { eye: onCampus(0, 4.4, 55, campusAt), at: onCampus(0, 13.5, 0, campusAt), side, words: side, middle: 0, edge: 0.55, back: 10, off: 0.2 };
     const eye = new V(12, HIGH - 16, campusAt - 46); return { eye, at: eye.clone().addScaledVector(SUN, 200).add(new V(0, -47, 0)), side: 0, words: 0, middle: 1, edge: 0.6, back: 0, off: 0 };
   });
   const start: View = { eye: new V(0, HIGH + 1.5, FIRST + 58), at: new V(-20, HIGH - 8, FIRST - 40), side: 0, words: 1, middle: 0, edge: 0.6, back: 0, off: 0 };
   const all = [start, ...views], look = new V(), eye = new V(), aim = new V(), right = new V(), mid = new V();
   let target = 0, u = 0, time = 0, last = 0, frame = 0, running = false, lids = 0, lidsTo = 0, px = 0, py = 0, mx = 0, my = 0, bare = false, lean = 0;
-  const slow = { n: 0, t: 0 };
+  const slow = { n: 0, t: 0 }, turnIn = onCampus(0, 0, 79, campusAt);
 
   const smoothly = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); }, S = new V();
+  /** Which way a view faces: 0 is down the road, minus is left. */
+  const facing = (v: View) => { S.copy(v.at).sub(v.eye); return { turn: Math.atan2(S.x, -S.z), tilt: Math.atan2(S.y, Math.hypot(S.x, S.z)) }; };
   function pose(s: number, dt: number) {
-    const i = min(all.length - 2, max(0, Math.floor(s))), f = clamp(s - i), k = ease((f - 0.12) / 0.76), a = all[i], b = all[i + 1];
-    const drop = a.eye.y - b.eye.y, dive = drop > 40, climb = drop < -40, bow = Math.sin(k * PI);
+    const i = min(all.length - 2, max(0, Math.floor(s))), f = clamp(s - i), out = made[i]?.stop.kind === 'campus', a = all[i], b = all[i + 1], climb = b.eye.y - a.eye.y > 40, k = climb ? smoothly(0.06, 0.98, f) : out ? ease((f - 0.08) / 0.84) : ease((f - 0.12) / 0.76); let leave = 1 - k, meet = k;
+    const drop = a.eye.y - b.eye.y, dive = drop > 40, bow = Math.sin(k * PI);
     eye.lerpVectors(a.eye, b.eye, k); aim.lerpVectors(a.at, b.at, ease(k * 1.25 - 0.1));
     if (dive) { // Over the edge, nose down through the cloud, and level out between the walls.
       const on = ease((f - 0.1) / 0.78), pass = smoothly(0.1, 0.25, f); eye.y = a.eye.y - drop * ease((f - 0.17) / 0.7); eye.z = a.eye.z + (b.eye.z - a.eye.z) * on;
       eye.x = a.eye.x * (1 - on) + b.eye.x * ease(on * 1.6 - 0.6) - a.side * 4.2 * pass * (1 - smoothly(0.32, 0.6, f)); // out past the screen first
       mid.set(eye.x * 0.4, eye.y - 24 * bow - 4, eye.z - 42); aim.lerp(mid, pass * (1 - smoothly(0.7, 0.93, f)));
-    } else if (climb) { eye.y = a.eye.y - drop * ease(f * 1.1 - 0.1); const free = smoothly(0.02, 0.3, k) * (1 - smoothly(0.7, 1, k)); mid.copy(eye).add(S.set(4, 26 * bow, -60)); aim.lerp(mid, free); }
-    else { eye.x += bow * (b.side - a.side) * -0.9; eye.y += bow * 0.7; if (a.eye.z - b.eye.z > 30 && a.eye.y < 40) { mid.set(b.eye.x * 0.5, eye.y + 1.5, eye.z - 40); aim.lerp(mid, smoothly(0.03, 0.35, k) * (1 - smoothly(0.6, 0.97, k))); } }
+    } else if (climb) { // a slow rise and a slow turn to the sun, together: this leg also gets more scrolling (`.far` in immersive.css)
+      eye.y = a.eye.y - drop * smoothly(0.1, 1, f); const from = facing(a), to = facing(b); meet = smoothly(0.06, 0.9, f); leave = 1 - meet; const turn = from.turn * leave + to.turn * meet, tilt = from.tilt * leave + to.tilt * meet + 0.12 * bow;
+      aim.set(Math.sin(turn) * Math.cos(tilt), Math.sin(tilt), -Math.cos(turn) * Math.cos(tilt)).multiplyScalar(40).add(eye); }
+    else { eye.x += bow * (b.side - a.side) * -0.9; eye.y += bow * 0.7;
+      if (out) { // down first, to pass under the bridge, then along the street to the gate, and a full left turn through it
+        eye.y = a.eye.y + (b.eye.y - a.eye.y) * ease(k * 2.6); const q = k * (0.3 + 0.7 * k), m = 1 - q, p = 5 * q * m, all = m * m + p + q * q; eye.x = (a.eye.x * m * m + turnIn.x * p + b.eye.x * q * q) / all; eye.z = (a.eye.z * m * m + turnIn.z * p + b.eye.z * q * q) / all; }
+      // Along the street the eye is steered by direction, not by what it looks at: it would swing round backwards on passing that.
+      if (a.eye.z - b.eye.z > 30 && a.eye.y < 40) { const from = facing(a), to = facing(b); leave = 1 - smoothly(0, 0.3, k); meet = out ? smoothly(0.44, 0.92, k) : smoothly(0.5, 0.97, k); const turn = from.turn * leave + to.turn * meet, tilt = from.tilt * leave + to.tilt * meet + 0.03 * (1 - leave) * (1 - meet);
+        aim.set(Math.sin(turn) * Math.cos(tilt), Math.sin(tilt), -Math.cos(turn) * Math.cos(tilt)).multiplyScalar(40).add(eye); } }
     look.copy(aim).sub(eye);
     if (portrait) { const room = a.back + (b.back - a.back) * k; eye.addScaledVector(look, -room / max(1, look.length())); eye.y = max(eye.y, 1.7); } // a wide thing needs more room on a tall screen
     look.copy(aim).sub(eye);
-    const off = (v: View) => (portrait ? 0 : v.side * v.off), shift = off(a) + (off(b) - off(a)) * k, far = look.length();
+    const off = (v: View) => (portrait ? 0 : v.side * v.off), shift = off(a) * leave + off(b) * meet, far = look.length();
     right.set(-look.z, 0, look.x).normalize();
     // Turn past the subject, so it sits off centre; on a phone it sits high instead.
     aim.addScaledVector(right, -shift * far); if (portrait) aim.y -= far * 0.2 * (b.middle ? 1 - 0.7 * k : 1);
     if (!calm) { eye.x += Math.sin(time * 0.43) * 0.05; eye.y += Math.sin(time * 0.71) * 0.035; mx += (px - mx) * (1 - exp(-dt * 3)); my += (py - my) * (1 - exp(-dt * 3)); aim.addScaledVector(right, mx * far * 0.055); aim.y -= my * far * 0.035; eye.x += mx * 0.22; }
-    camera.position.copy(eye); camera.up.set(0, 1, 0); camera.lookAt(aim); if (!calm) camera.rotateZ(bow * (b.side - a.side) * (a.eye.y > 60 ? 0.05 : 0.018)); camera.fov = (portrait ? 68 : 50) + (dive || climb ? 13 * bow : 0); camera.updateProjectionMatrix();
+    camera.position.copy(eye); camera.up.set(0, 1, 0); camera.lookAt(aim); if (!calm) camera.rotateZ(bow * (b.side - a.side) * (a.eye.y > 60 ? 0.05 : 0.018)); camera.fov = (portrait ? 68 : 50) + (dive ? 13 * bow : climb ? 5 * bow : 0); camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     lens.uniforms.uSide.value = a.words + (b.words - a.words) * k; lens.uniforms.uMiddle.value = a.middle + (b.middle - a.middle) * ease(k * 2 - 1); lens.uniforms.uEdge.value = a.edge + (b.edge - a.edge) * k; lean += (((mx * 0.02 + (b.side - a.side) * Math.sin(k * PI) * 0.012)) - lean) * (1 - exp(-dt * 4)); lens.uniforms.uShift.value.set(lean, my * 0.012);
   }
@@ -151,6 +161,7 @@ export async function createWorld(canvas: HTMLCanvasElement, stops: Stop[], calm
   const n = new V(), bias = new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
   // Nothing behind you is drawn, and nothing lost in the haze.
   const close = (z: number) => z < camera.position.z + 4 && z > camera.position.z - 165;
+  const dusk = new THREE.Color('#e8b48c');
   let shaded = NaN, turn = 0;
   function render(dt: number) {
     if (canvas.clientWidth !== size.w || canvas.clientHeight !== size.h) resize();
@@ -158,14 +169,14 @@ export async function createWorld(canvas: HTMLCanvasElement, stops: Stop[], calm
     made.forEach((m, i) => { const t = calm ? (u > i + 0.3 ? 1 : 0) : clamp((u - i - 0.18) / 0.66); m.build(t, time); m.group.visible = close(m.place.z); m.cast(m.place.z > camera.position.z - 75); });
     // Above the cloud, below it, and the change between.
     const up = camera.position.y; SEA.value = smoothly(26, 58, up); DRIFT.value = time; const low = up < CLOUDS + 26; street.visible = city.near.visible = low; tufts.mesh.visible = up > 24; smoke.group.visible = low || up > 60;
-    offices.forEach((o, i) => { o.group.visible = close(-16 - i * BLOCK - 14); }); if (campus) campus.group.visible = campusAt < camera.position.z + 30 && camera.position.z < plaza + 120;
+    offices.forEach((o, i) => { o.group.visible = close(-16 - i * BLOCK - 14); }); if (campus) campus.group.visible = camera.position.z > campusAt - 70;
     for (const p of parked) { p.visible = close(p.userData.z); p.children[0].children[0].castShadow = p.children[0].children[1].castShadow = p.userData.z > camera.position.z - 75; }
     const near = min(made.length - 1, max(0, Math.round(u) - 1)), lit = made[near], kind = lit.stop.kind; spill.position.copy(lit.place); spill.color.set(kind === 'screen' ? '#cfe0ff' : '#ffb469'); spill.distance = kind === 'campus' ? 34 : 16;
     if (kind === 'screen') spill.position.add(n.set(0, -3, 1.6)); else if (kind === 'office') spill.position.x -= lit.side * 1.6; spill.intensity = lit.on.value * (kind === 'screen' ? 20 : kind === 'office' ? 26 : kind === 'campus' ? 420 : 0);
     embers.uniforms.uTime.value = tufts.uniforms.uTime.value = smoke.uniforms.uTime.value = lens.uniforms.uTime.value = time;
-    // In the sky the shadows are about the screen ahead; at the square they must reach the whole front.
-    const high = up > 60, wideShot = !high && camera.position.z < plaza + 24; sun.target.position.set(wideShot ? -12 : 0, high ? up - 4 : 0, camera.position.z - (wideShot ? 52 : 16));
-    const reach = wideShot ? 46 : 34; if (sun.shadow.camera.right !== reach) { Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: wideShot ? -30 : -16 }); sun.shadow.camera.updateProjectionMatrix(); } sun.position.copy(sun.target.position).addScaledVector(SUN, 90); back.target.position.copy(sun.target.position); back.intensity = wideShot ? 3.6 : 1.5; back.position.copy(sun.target.position).add(n.set(-8, 10, 22));
+    // In the sky the shadows are about the screen ahead; at the university they must reach the whole front.
+    const high = up > 60, wide = high ? 0 : smoothly(campusAt + 112, campusAt + 68, camera.position.z); sun.target.position.set(-66 * wide, high ? up - 4 : 0, (camera.position.z - 16) * (1 - wide) + campusAt * wide);
+    const reach = 34 + 26 * wide; if (sun.shadow.camera.right !== reach) { Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -16 - 22 * wide }); sun.shadow.camera.updateProjectionMatrix(); } sun.position.copy(sun.target.position).addScaledVector(SUN, 90); back.target.position.copy(sun.target.position); const warm = smoothly(campusAt + 112, campusAt + 68, camera.position.z) * (1 - smoothly(20, 90, up)); back.intensity = 1.5 + 0.9 * warm; back.color.set('#b4c2c9').lerp(dusk, warm); back.position.copy(sun.target.position).add(n.set(-8 + 34 * warm, 10, 22 - 8 * warm));
     // Shadows are drawn again only when you move, and then every other frame.
     renderer.shadowMap.needsUpdate = abs(u - shaded) > 0.0004 && (turn++ % 2 === 0 || !(abs(u - shaded) < 0.05)); if (renderer.shadowMap.needsUpdate) shaded = u;
 

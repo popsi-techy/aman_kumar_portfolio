@@ -11,15 +11,17 @@ const smooth = (a: number, b: number, x: number) => { const t = min(1, max(0, (x
 
 /** Shapes gathered with a colour and a finish each, then joined, so a whole room is one drawing. */
 function kit() {
-  const list: THREE.BufferGeometry[] = [], tint = new THREE.Color();
+  const list: THREE.BufferGeometry[] = [], tint = new THREE.Color(); let frame: THREE.Matrix4 | null = null;
   const put = (g: THREE.BufferGeometry, colour: string, rough = 0.8, metal = 0, glow = 0) => {
     const flat = g.index ? g.toNonIndexed() : g, n = flat.attributes.position.count, c = new Float32Array(n * 3), f = new Float32Array(n * 3); tint.set(colour);
     for (let i = 0; i < n; i++) { tint.toArray(c, i * 3); f.set([rough, metal, glow], i * 3); }
     for (const k of Object.keys(flat.attributes)) if (k !== 'position' && k !== 'normal') flat.deleteAttribute(k);
-    flat.setAttribute('color', new THREE.BufferAttribute(c, 3)); flat.setAttribute('finish', new THREE.BufferAttribute(f, 3)); list.push(flat); return flat;
+    flat.setAttribute('color', new THREE.BufferAttribute(c, 3)); flat.setAttribute('finish', new THREE.BufferAttribute(f, 3)); if (frame) flat.applyMatrix4(frame); list.push(flat); return flat;
   };
   const box = (x: number, y: number, z: number, w: number, h: number, d: number, colour: string, rough = 0.8, metal = 0, glow = 0, ry = 0, r = 0) => put((r ? new RoundedBoxGeometry(w, h, d, 2, r) : new THREE.BoxGeometry(w, h, d)).rotateY(ry).translate(x, y, z), colour, rough, metal, glow);
-  return { put, box, done: () => mergeGeometries(list)! };
+  /** Everything put until the next call stands here, turned by `turn`. */
+  const stand = (x: number, z: number, turn = 0) => { frame = x || z || turn ? new THREE.Matrix4().makeRotationY(turn).setPosition(x, 0, z) : null; };
+  return { put, box, stand, done: () => mergeGeometries(list)! };
 }
 
 /** One material for everything built here. With lamps it is a room: their light is worked out per point, since real lights would slow the whole street. */
@@ -130,11 +132,63 @@ export function createOffice(name: string, rooms: Room[], side: number, z: numbe
 }
 
 /**
- * The university: a six-column porch on a flight of steps, a dome on a drum behind it, and a long wing either side.
+ * The university, in its own grounds beside the street: a six-column porch on a flight of steps, a dome on a drum behind it, and a long wing either side.
  * Columns are nine times as tall as they are thick and stand two and a quarter widths apart, as the old pattern books ask.
  */
-export function createCampus(name: string, x: number, z: number) {
-  const group = new THREE.Group(), k = kit(), stone = '#b7a68a', pale = '#c9b99c', shade = '#8d7e67', D = 1.32, H = 11.9, step = D * 3.25, base = 2.7, wide = step * 5 + D * 1.7; group.position.set(x, 0, z);
+export const CAMPUS = { x: -78, turn: PI / 2, from: 62, to: -62, gate: 0 };
+/** A point on the campus, `out` metres in front of the porch and `along` metres to its right, as seen in the street's own coordinates. */
+export const onCampus = (along: number, y: number, out: number, z: number) => new THREE.Vector3(CAMPUS.x + along * cos(CAMPUS.turn) + out * sin(CAMPUS.turn), y, z - along * sin(CAMPUS.turn) + out * cos(CAMPUS.turn));
+
+/** A street tree in late autumn: a trunk that keeps dividing, and leaves lit as one soft crown. */
+function tree(seed: number, tall: number) {
+  const r = chance(seed), wood: THREE.BufferGeometry[] = [], tips: THREE.Vector3[] = [], up = new THREE.Vector3(0, 1, 0);
+  const grow = (from: THREE.Vector3, way: THREE.Vector3, long: number, thick: number, level: number) => {
+    const to = from.clone().addScaledVector(way, long), g = new THREE.CylinderGeometry(thick * 0.66, thick, long, level ? 5 : 9, 1, true).translate(0, long / 2, 0); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, way)).translate(from.x, from.y, from.z); wood.push(g.toNonIndexed());
+    if (level >= 2) tips.push(to, from.clone().lerp(to, 0.5)); if (level === 4) return;
+    const n = level ? 2 + +(r() < 0.45) : 4, spin = r() * 6; for (let i = 0; i < n; i++) { const a = spin + (i / n) * 2 * PI + r() * 0.7, t = 0.42 + r() * 0.4; grow(to, way.clone().multiplyScalar(cos(t)).add(new THREE.Vector3(cos(a), 0.12, sin(a)).multiplyScalar(sin(t))).normalize(), long * (level ? 0.74 : 0.52) * (0.85 + r() * 0.3), thick * 0.62, level + 1); }
+  };
+  grow(new THREE.Vector3(), new THREE.Vector3((r() - 0.5) * 0.08, 1, (r() - 0.5) * 0.08).normalize(), tall * 0.34, tall * 0.021, 0);
+  const middle = tips.reduce((a, b) => a.add(b), new THREE.Vector3()).divideScalar(tips.length), n = 620, at = new Float32Array(n * 36), to = new Float32Array(n * 36), v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), out = new THREE.Vector3();
+  for (let i = 0; i < n; i++) { v.copy(tips[Math.floor(r() * tips.length)]).add(out.set(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(1.5)); a.set(r() - 0.5, r() - 0.5, r() - 0.5).normalize(); b.set(r() - 0.5, r() - 0.5, r() - 0.5).cross(a).normalize(); const w = 0.13 + r() * 0.13; a.multiplyScalar(w); b.multiplyScalar(w * 0.72); out.copy(v).sub(middle).normalize();
+    [[1, 0], [0, 1], [-1, 0], [1, 0], [-1, 0], [0, -1], [1, 0], [-1, 0], [0, 1], [1, 0], [0, -1], [-1, 0]].forEach(([p, q], j) => { at.set([v.x + a.x * p + b.x * q, v.y + a.y * p + b.y * q, v.z + a.z * p + b.z * q], i * 36 + j * 3); to.set([out.x, out.y, out.z], i * 36 + j * 3); }); }
+  const leaves = new THREE.BufferGeometry(); leaves.setAttribute('position', new THREE.BufferAttribute(at, 3)); leaves.setAttribute('normal', new THREE.BufferAttribute(to, 3)); return { wood: mergeGeometries(wood)!, leaves };
+}
+
+/** A long stone hall: buttresses between tall arched windows, a steep slate roof with dormers, gables at the ends. */
+function hall(k: ReturnType<typeof kit>, w: number, d: number, h: number, seed: number) {
+  const r = chance(seed), stone = '#a08d70', trim = '#c2b193', slate = '#39424a', rise = d * 0.62, n = Math.round(w / 4.4), bay = w / n;
+  k.box(0, h / 2, 0, w, h, d, stone); k.box(0, 0.7, 0, w + 0.7, 1.4, d + 0.7, '#7d6f59'); k.box(0, h, 0, w + 0.9, 0.55, d + 0.9, trim); k.box(0, h * 0.53, 0, w + 0.35, 0.3, d + 0.35, trim);
+  const arch = (x: number, y: number, z: number, wide: number, tall: number, turn: number, lit: number) => {
+    const at = new THREE.Matrix4().makeRotationY(turn).setPosition(x, y, z), add = (g: THREE.BufferGeometry, c: string, glow = 0) => k.put(g.applyMatrix4(at), c, 0.75, 0, glow), q = wide / 2;
+    add(new THREE.BoxGeometry(wide + 0.5, tall, 0.16).translate(0, tall / 2, 0), trim); add(new THREE.CylinderGeometry(q + 0.25, q + 0.25, 0.16, 18, 1, false, 0, PI).rotateX(PI / 2).rotateZ(PI / 2).translate(0, tall, 0), trim);
+    add(new THREE.BoxGeometry(wide, tall, 0.06).translate(0, tall / 2, 0.09), '#ffb964', lit); add(new THREE.CylinderGeometry(q, q, 0.06, 18, 1, false, 0, PI).rotateX(PI / 2).rotateZ(PI / 2).translate(0, tall, 0.09), '#ffb964', lit);
+    for (const m of [-0.17, 0.17]) add(new THREE.BoxGeometry(0.1, tall + q * 0.8, 0.08).translate(m * wide, (tall + q * 0.8) / 2, 0.13), '#2b241d'); for (const m of [0.33, 0.66, 1]) add(new THREE.BoxGeometry(wide, 0.09, 0.08).translate(0, tall * m, 0.13), '#2b241d'); add(new THREE.BoxGeometry(wide + 0.8, 0.22, 0.4).translate(0, -0.1, 0.1), trim);
+  };
+  for (const s of [-1, 1]) {
+    for (let i = 0; i <= n; i++) { const x = -w / 2 + i * bay; k.box(x, h * 0.4, s * (d / 2 + 0.45), 0.8, h * 0.8, 0.95, '#ab997c'); k.box(x, h * 0.81, s * (d / 2 + 0.35), 0.95, 0.35, 1, trim); k.box(x, h + 1, s * (d / 2 + 0.2), 0.5, 1.6, 0.5, trim); k.put(new THREE.ConeGeometry(0.42, 1.1, 4).rotateY(PI / 4).translate(x, h + 2.3, s * (d / 2 + 0.2)), trim); }
+    for (let i = 0; i < n; i++) { const x = -w / 2 + (i + 0.5) * bay; arch(x, 2, s * (d / 2 + 0.05), 1.9, h * 0.27, s > 0 ? 0 : PI, r() < 0.7 ? 1.1 : 0.1); arch(x, h * 0.6, s * (d / 2 + 0.05), 1.6, h * 0.2, s > 0 ? 0 : PI, r() < 0.5 ? 0.9 : 0.1); if (i % 2) { k.box(x, h + 1.7, s * (d / 2 - 1.5), 1.7, 2.2, 2, stone); k.box(x, h + 1.8, s * (d / 2 - 0.48), 1, 1.3, 0.06, '#ffb964', 0.7, 0, r() < 0.5 ? 0.9 : 0.1); k.put(new THREE.ConeGeometry(1.5, 1.3, 4).rotateY(PI / 4).translate(x, h + 3.4, s * (d / 2 - 1.5)), slate, 0.6); } }
+    arch(s * (w / 2 + 0.05), 2.4, 0, d * 0.34, h * 0.62, (s * PI) / 2, 1.2); for (const e of [-1, 1]) { k.box(s * (w / 2), h * 0.55, e * (d / 2), 1.7, h * 1.1, 1.7, '#ab997c'); k.put(new THREE.ConeGeometry(1.25, 3.4, 4).rotateY(PI / 4).translate(s * (w / 2), h * 1.1 + 1.7, e * (d / 2)), slate, 0.6); }
+  }
+  const side = new THREE.Shape([new THREE.Vector2(-d / 2 - 0.2, 0), new THREE.Vector2(d / 2 + 0.2, 0), new THREE.Vector2(0, rise)]); k.put(new THREE.ExtrudeGeometry(side, { depth: w - 0.9, bevelEnabled: false }).translate(0, h + 0.2, -w / 2 + 0.45).rotateY(PI / 2), slate, 0.6);
+  for (const s of [-1, 1]) { k.put(new THREE.ExtrudeGeometry(side, { depth: 0.8, bevelEnabled: false }).scale(1.04, 1.07, 1).translate(0, h + 0.2, s * (w / 2) - 0.4).rotateY(PI / 2), stone); k.put(new THREE.TorusGeometry(d * 0.09, 0.2, 6, 24).rotateY(PI / 2).translate(s * (w / 2 + 0.42), h + rise * 0.36, 0), trim); }
+  for (const q of [-0.28, 0.22]) { k.box(q * w, h + rise + 0.4, d * 0.1, 1.1, 4.2, 2, '#8a5f45'); k.box(q * w, h + rise + 2.6, d * 0.1, 1.4, 0.3, 2.3, trim); }
+}
+
+/** The clock tower: what tells you from the street that this is a university. */
+function clockTower(k: ReturnType<typeof kit>) {
+  const stone = '#ad9a7c', trim = '#c9b99c', w = 8.2, top = 38; k.box(0, top / 2, 0, w, top, w, stone); k.box(0, 1, 0, w + 1.6, 2, w + 1.6, '#7d6f59');
+  for (const y of [11, 21, 30.5, top]) k.box(0, y, 0, w + 0.9, 0.5, w + 0.9, trim); for (const a of [-1, 1]) for (const b of [-1, 1]) { k.box((a * w) / 2, top / 2 + 0.8, (b * w) / 2, 1.8, top + 1.6, 1.8, '#b5a385'); k.put(new THREE.ConeGeometry(1.15, 4.4, 8).translate((a * w) / 2, top + 3.8, (b * w) / 2), trim); }
+  for (let f = 0; f < 4; f++) { const face = new THREE.Matrix4().makeRotationY((f * PI) / 2), add = (g: THREE.BufferGeometry, c: string, glow = 0) => k.put(g.applyMatrix4(face), c, 0.7, 0, glow), z = w / 2;
+    // The clock, ten past ten, lit from behind.
+    add(new THREE.CylinderGeometry(2.35, 2.35, 0.35, 40).rotateX(PI / 2).translate(0, 25.8, z + 0.1), trim); add(new THREE.CylinderGeometry(2, 2, 0.1, 40).rotateX(PI / 2).translate(0, 25.8, z + 0.28), '#ffdca6', 1.5); for (let i = 0; i < 12; i++) add(new THREE.BoxGeometry(0.13, i % 3 ? 0.3 : 0.52, 0.06).translate(0, 1.62, 0).rotateZ((i / 12) * 2 * PI).translate(0, 25.8, z + 0.36), '#1f1a15'); for (const [long, a] of [[1.05, 0.96], [1.55, -1.05]]) add(new THREE.BoxGeometry(0.15, long, 0.06).translate(0, long / 2 - 0.15, 0).rotateZ(a).translate(0, 25.8, z + 0.4), '#1f1a15');
+    // Bell openings with louvres, and slit windows below.
+    for (const x of [-1.55, 1.55]) { add(new THREE.BoxGeometry(1.9, 4.6, 0.2).translate(x, 34.2, z + 0.04), '#14110e'); for (let i = 0; i < 9; i++) add(new THREE.BoxGeometry(1.8, 0.09, 0.4).rotateX(0.6).translate(x, 32.2 + i * 0.5, z + 0.12), '#6b5a43'); }
+    for (const y of [5.5, 15.5]) add(new THREE.BoxGeometry(1, 4, 0.1).translate(0, y, z + 0.03), '#ffb964', 1); for (let i = 0; i < 5; i++) add(new THREE.BoxGeometry(0.9, 1.2, 0.5).translate(-3 + i * 1.5, top + 0.8, z + 0.1), trim); }
+  k.put(new THREE.ConeGeometry(4.5, 13, 8).rotateY(PI / 8).translate(0, top + 6.7, 0), '#4f7a68', 0.55, 0.3); k.put(new THREE.CylinderGeometry(0.06, 0.1, 3, 6).translate(0, top + 14.4, 0), '#c8a063', 0.3, 0.9); k.put(new THREE.SphereGeometry(0.3, 12, 8).translate(0, top + 13.4, 0), '#c8a063', 0.3, 0.9);
+}
+
+export function createCampus(name: string, z: number) {
+  const group = new THREE.Group(), k = kit(), stone = '#b7a68a', pale = '#c9b99c', shade = '#8d7e67', D = 1.32, H = 11.9, step = D * 3.25, base = 2.7, wide = step * 5 + D * 1.7; group.position.set(CAMPUS.x, 0, z); group.rotation.y = CAMPUS.turn;
   const lathe = (p: [number, number][], n: number, px: number, py: number, pz: number, c = stone, rough = 0.85, metal = 0) => k.put(new THREE.LatheGeometry(p.map(([a, b]) => new THREE.Vector2(a, b)), n).translate(px, py, pz), c, rough, metal);
   // Steps and the platform they climb to.
   for (let i = 0; i < 15; i++) k.box(0, (i + 0.5) * (base / 15), 7.4 - i * 0.42, wide + 1.6, base / 15, 0.9, i % 2 ? '#a99a80' : '#b0a187', 0.8, 0, 0, 0, 0.02);
@@ -168,11 +222,31 @@ export function createCampus(name: string, x: number, z: number) {
   const arc: [number, number][] = Array.from({ length: 22 }, (_, i) => { const a = (i / 21) * PI * 0.47; return [cos(a) * (R + 0.15), sin(a) * (R + 1)]; }); lathe(arc, 72, 0, dy + 8.7, dz, '#4f7a68', 0.55, 0.35);
   for (let i = 0; i < 16; i++) { const a = (i / 16) * 2 * PI, curve = new THREE.CatmullRomCurve3(arc.filter((_, j) => j % 3 === 0).map(([q, y]) => new THREE.Vector3(sin(a) * (q + 0.05), y + 0.03, cos(a) * (q + 0.05)))); k.put(new THREE.TubeGeometry(curve, 18, 0.13, 6).translate(0, dy + 8.7, dz), '#3e6455', 0.5, 0.4); }
   const ly = dy + 8.7 + R + 0.7; lathe([[1.5, 0], [1.5, 0.4], [1.2, 0.5]], 24, 0, ly, dz, pale); for (let i = 0; i < 8; i++) { const a = (i / 8) * 2 * PI; k.put(new THREE.CylinderGeometry(0.13, 0.15, 2.2, 10).translate(sin(a) * 1.05, ly + 1.6, cos(a) * 1.05 + dz), pale); } k.put(new THREE.CylinderGeometry(0.6, 0.6, 1.9, 12).translate(0, ly + 1.5, dz), '#ffc06e', 0.6, 0, 4); lathe([[1.4, 0], [1.3, 0.25], [0.9, 0.9], [0.12, 1.4], [0.07, 3.4], [0.01, 3.5]], 24, 0, ly + 2.7, dz, '#4f7a68', 0.5, 0.4);
-  // The square: lamps leading in, low walls, benches, clipped hedges.
-  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const px = s * 23, pz = 14 + i * 11; if (s < 0) { lathe([[0.36, 0], [0.34, 0.5], [0.14, 0.8], [0.09, 1.2], [0.08, 4.4], [0.16, 4.6]], 14, px, 0, pz, '#24272b', 0.45, 0.7); k.put(new THREE.SphereGeometry(0.34, 18, 14).translate(px, 4.95, pz), '#ffcd8f', 0.6, 0, 5); } k.box(px + s * 5, 0.45, pz + 5, 7.6, 0.9, 1.5, '#3b4a2c', 0.95); k.box(px + s * 5, 0.14, pz + 5, 8.2, 0.28, 2.1, shade); k.box(px, 0.45, pz + 5.4, 0.7, 0.12, 2.4, '#6c4a2d', 0.6); for (const q of [-0.9, 0.9]) k.box(px, 0.2, pz + 5.4 + q, 0.6, 0.4, 0.14, shade); }
+  // The path from the gate: lamps, clipped hedges and benches either side.
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < (s < 0 ? 3 : 2); i++) { const px = s * 6.6, pz = 15 + i * 11.5; lathe([[0.36, 0], [0.34, 0.5], [0.14, 0.8], [0.09, 1.2], [0.08, 4.4], [0.16, 4.6]], 14, px, 0, pz, '#24272b', 0.45, 0.7); k.put(new THREE.SphereGeometry(0.3, 16, 12).translate(px, 4.9, pz), '#ffcd8f', 0.6, 0, 4); }
+    for (let i = 0; i < 3; i++) { const pz = 21 + i * 7.4; k.box(s * 7.4, 0.5, pz, 1.2, 1, 5.6, '#36452a', 0.95, 0, 0, 0, 0.12); }
+    k.box(s * 6.3, 0.46, 11.4, 0.6, 0.1, 2.2, '#6c4a2d', 0.6); for (const q of [-0.8, 0.8]) k.box(s * 6.3, 0.2, 11.4 + q, 0.5, 0.4, 0.14, shade);
+  }
+  // The rest of the college: a hall either side running back from the street, the clock tower, and the library across the far end.
+  k.stand(-47, -29, PI / 2); hall(k, 52, 15, 15, 5); k.stand(47, -29, PI / 2); hall(k, 52, 15, 15, 9); k.stand(6, -76); hall(k, 104, 18, 24, 13); k.stand(-27, -36); clockTower(k); k.stand(0, 0);
   const mesh = new THREE.Mesh(k.done(), made()); mesh.castShadow = mesh.receiveShadow = true; group.add(mesh);
   const cut = lettering(name.toUpperCase(), 0.72, wide - 3, '"Michroma", serif', 0.35, '#e8c88f'); cut.position.set(0, ey + 1.34, 0.64); group.add(cut);
-  return { group, porch: new THREE.Vector3(x, base + 5.5, z - 3) };
+  // The edge of the grounds, square to the street: a low wall with railings, stone piers, and the gate standing open.
+  const e = kit(), line = -17.7, gate = CAMPUS.gate, iron = '#1d2023', all = new THREE.Group(), half = 6.4; all.add(group);
+  for (const [a, b] of [[CAMPUS.from - 1, gate + half], [gate - half, CAMPUS.to + 1]]) {
+    const long = a - b, mid = (a + b) / 2, bays = Math.round(long / 6), n = Math.round(long / 0.24); e.box(line, 0.35, mid, 0.5, 0.7, long, '#94856c'); e.box(line, 0.75, mid, 0.62, 0.12, long, pale); for (const y of [1.02, 2.4]) e.box(line, y, mid, 0.05, 0.06, long, iron, 0.45, 0.6);
+    for (let i = 0; i <= n; i++) e.box(line, 1.75, b + (i * long) / n, 0.026, 1.95, 0.026, iron, 0.45, 0.6);
+    for (let i = 0; i <= bays; i++) { const q = b + (i * long) / bays; e.box(line, 1.4, q, 0.7, 2.8, 0.7, '#a39378'); e.box(line, 2.88, q, 0.86, 0.18, 0.86, pale); }
+  }
+  for (const s of [-1, 1]) { const q = gate + s * half; e.box(line, 0.3, q, 1.7, 0.6, 1.7, shade); e.box(line, 2.5, q, 1.3, 4.4, 1.3, stone); e.box(line, 4.75, q, 1.7, 0.3, 1.7, pale); e.box(line, 5, q, 1.3, 0.22, 1.3, pale); e.put(new THREE.SphereGeometry(0.46, 20, 14).translate(line, 5.5, q), pale);
+    // Each leaf has swung inwards, clear of the path.
+    const leaf = new THREE.Matrix4().makeRotationY(s * 0.3).setPosition(line - 0.7, 0, q - s * 0.5), bar = (px: number, py: number, w: number, h: number) => e.put(new THREE.BoxGeometry(w, h, 0.045).translate(-px, py, 0).applyMatrix4(leaf), iron, 0.45, 0.6); for (const y of [0.3, 1.5, 3.1]) bar(2.2, y, 4.4, 0.07); for (let i = 0; i <= 22; i++) bar(i * 0.2, 1.75 + sin((i / 22) * PI * 0.5) * 0.25, 0.03, 3.3 - sin((i / 22) * PI * 0.5) * 0.5); }
+  // Trees: along the railings, and framing the front without standing before it.
+  const kinds = [tree(11, 11), tree(29, 13), tree(53, 9.5)], place = new THREE.Object3D(), spots: [number, number][] = [[-23, 54], [-24, 41], [-22.6, 28], [-23.4, 15], [-23, -16], [-22.4, -30], [-23.6, -43], [-23, -55]]; for (const [a, o] of [[-19.5, 25], [-31, 34], [-34, 16], [20, 20], [30, 32], [36, 14]]) { const p = onCampus(a, 0, o, 0); spots.push([p.x, p.z]); }
+  spots.forEach(([px, pz], i) => { const t = kinds[i % 3]; place.position.set(px, 0, pz); place.rotation.y = i * 2.1; place.scale.setScalar(0.9 + ((i * 7) % 5) * 0.07); place.updateMatrix(); e.put(t.wood.clone().applyMatrix4(place.matrix), '#3b2f26', 0.95); e.put(t.leaves.clone().applyMatrix4(place.matrix), ['#8a5a1c', '#9c6f22', '#6f5a22'][i % 3], 0.85, 0, 0.05); });
+  const bounds = new THREE.Mesh(e.done(), mesh.material); bounds.position.z = z; bounds.castShadow = bounds.receiveShadow = true; all.add(bounds);
+  return { group: all, porch: onCampus(0, base + 5.5, -3, z) };
 }
 
 /** Ducted fans at the corners of a flying screen: what holds it up, seen working. */

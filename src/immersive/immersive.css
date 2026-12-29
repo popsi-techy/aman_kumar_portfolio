@@ -22,6 +22,7 @@
 .track { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; outline-offset: -6px !important; }
 .track::-webkit-scrollbar { display: none; }
 .stop { height: 170svh; }
+.stop.far { height: 340svh; }
 .stop:last-child { height: 100svh; }
 .pane { position: sticky; top: 0; height: 100svh; display: grid; align-items: center; padding: 90px 13.5vw 12vh; opacity: var(--seen); visibility: visible; }
 .words { width: min(27rem, 29.5vw); }
@@ -43,6 +44,7 @@
 [data-state='starting'] .track { visibility: hidden; }
 
 /* Without 3D the same story is told with pictures. */
+[data-state='flat'] .stop.far { height: 170svh; }
 [data-state='flat'] .pane { grid-template-columns: 1fr 1fr; gap: 5vw; padding-inline: 8vw; }
 [data-state='flat'] .pane img { width: 100%; max-height: 70svh; object-fit: contain; border-radius: 14px; }
 [data-state='flat'] .left .pane img { order: 1; }
