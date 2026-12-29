@@ -1,0 +1,29 @@
+/* Header and footer sit on the wall, each set off by one line the width of the content. */
+/* The header stays in view. Once it moves it becomes frosted glass, tinted enough that the words
+   keep 4.5:1 over anything: white mockups in dark mode, dark pictures in light mode. */
+.topbar { position: sticky; z-index: 5; top: 0; padding-inline: var(--column); color: var(--on-wall); }
+.topbar-inner { min-height: 68px; padding-block: 8px; border-bottom: var(--divide); transition: border-color .2s; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.topbar::before { content: ''; position: absolute; z-index: -1; inset: 0; background: var(--wall); border-bottom: var(--divide); opacity: 0; transition: opacity .2s; }
+.topbar[data-stuck]::before { opacity: 1; }
+@supports (backdrop-filter: blur(1px)) {
+  .topbar::before { background: color-mix(in srgb, var(--wall) 68%, transparent); backdrop-filter: blur(16px) saturate(1.6); }
+}
+.topbar[data-plain]::before { background: var(--wall); backdrop-filter: none; }
+@media (prefers-reduced-transparency: reduce) { .topbar::before { background: var(--wall); backdrop-filter: none; } }
+.topbar[data-stuck] .topbar-inner { border-color: transparent; }
+/* The background changes theme at once here, so the words must too. */
+.turning .topbar[data-stuck] a { transition: none; }
+.topbar a { color: inherit; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; }
+.name { font-family: var(--font-display); font-size: 1rem; line-height: 1.3; }
+.topbar nav { display: flex; align-items: center; gap: clamp(20px, 3vw, 36px); font-size: var(--text-label); font-weight: 600; }
+.topbar nav a:hover { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 1.5px; }
+
+/* No room for it on a phone; the footer has it too. */
+@media (max-width: 680px) { .topbar .wide-only { display: none; } }
+
+.theme { width: 44px; height: 44px; margin-right: -12px; padding: 0; display: grid; place-items: center; border: 0; border-radius: var(--radius); background: none; color: inherit; cursor: pointer; }
+.theme:hover { color: var(--on-gold); background: var(--gold); }
+.theme:active { background: var(--gold-press); }
+
+/* A phone on its side has no height to spare. */
+@media (max-height: 460px) { .topbar { position: relative; } }

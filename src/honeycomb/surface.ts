@@ -211,7 +211,8 @@ export class HoneycombSurface {
       this.rowOf = new Int32Array(rows).fill(-99999);
     }
 
-    this.quiet = [...document.querySelectorAll('[data-calm]')].flatMap(lines).map((b) => ({ l: b.left, r: b.right, t: b.top + scrollY, b: b.bottom + scrollY }));
+    // The header follows the page, but its calm tiles are the ones at the very top.
+    this.quiet = [...document.querySelectorAll('[data-calm]')].flatMap((el) => { const y = el.matches('.topbar') ? 0 : scrollY; return lines(el).map((b) => ({ l: b.left, r: b.right, t: b.top + y, b: b.bottom + y })); });
     this.measured = false;
     this.wake();
   }

@@ -50,7 +50,7 @@ They work by looking at the result and asking for the next change, often with sc
 - Lava stays inside the joints. Neighbouring tiles get only a very light reflection.
 - Tiles lift **on hover only**, never by themselves, and lift fully wherever there is no text.
 - A metallic wall was tried and undone. Do not bring it back.
-- Header and footer belong to the page and are separated by a line, not black bars. The caption under Waggle was removed as unnecessary.
+- Header and footer belong to the page and are separated by a line, not black bars. The header stays at the top while scrolling (`src/site/Topbar.tsx`): the wall shows through at first, then it turns to frosted glass. The owner asked for glass here, so the rule against glass effects does not cover the header. Keep its tint strong enough for 4.5:1 text. It goes solid by itself if scrolling drops below 24 frames a second, as it did in headless Firefox (14 with glass, about 44 without, whatever the blur size). The caption under Waggle was removed as unnecessary.
 - The loader (cells fill with lava, then a shockwave reveals the page) plays on every open and reload.
 - Immersive: keep the sun, dust, helmet, a Back button and an always-visible Contact button. The reference was a robot-film point of view, but the helmet and world are original on purpose. Use no film names, marks or characters.
 

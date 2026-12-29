@@ -4,6 +4,7 @@ import { Footer } from './Footer';
 import { Hero } from './Hero';
 import { Entry } from '../immersive/Entry';
 import { Past } from './Past';
+import { Topbar } from './Topbar';
 import { Work } from './Work';
 import './site.css';
 
@@ -14,6 +15,7 @@ export function Site() {
     <>
       <a className="skip" href="#work">Skip to work</a>
       <Honeycomb />
+      <Topbar />
       <main id="top" tabIndex={-1}>
         <Hero moving={moving} onToggle={() => setMoving(!moving)} />
         <Entry />
